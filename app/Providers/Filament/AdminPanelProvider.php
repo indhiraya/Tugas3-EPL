@@ -28,14 +28,38 @@ class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
+        $panel = $this->configureIdentity($panel);
+        $panel = $this->configureDiscovery($panel);
+        $panel = $this->registerPagesAndWidgets($panel);
+        $panel = $this->configureNavigation($panel);
+        $panel = $this->configureMiddleware($panel);
+        $panel = $this->configureColors($panel);
+        $panel = $this->configureAppearance($panel);
+        $panel = $this->registerPlugins($panel);
+
+        return $this->configureBehavior($panel);
+    }
+
+    private function configureIdentity(Panel $panel): Panel
+    {
         return $panel
             ->default()
             ->id('admin')
             ->path('')
-            ->login()
+            ->login();
+    }
+
+    private function configureDiscovery(Panel $panel): Panel
+    {
+        return $panel
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
+            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages');
+    }
+
+    private function registerPagesAndWidgets(Panel $panel): Panel
+    {
+        return $panel
             ->pages([
                 Dashboard::class,
             ])
@@ -43,17 +67,26 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 AccountWidget::class,
                 FilamentInfoWidget::class,
-            ])
-            ->navigationGroups([
-                NavigationGroup::make()
-                    ->label(__('navigation.group.catalog')),
-                NavigationGroup::make()
-                    ->label(__('navigation.group.transactions')),
-                NavigationGroup::make()
-                    ->label(__('navigation.group.access_control')),
-                NavigationGroup::make()
-                    ->label(__('navigation.group.settings')),
-            ])
+            ]);
+    }
+
+    private function configureNavigation(Panel $panel): Panel
+    {
+        return $panel->navigationGroups([
+            NavigationGroup::make()
+                ->label(__('navigation.group.catalog')),
+            NavigationGroup::make()
+                ->label(__('navigation.group.transactions')),
+            NavigationGroup::make()
+                ->label(__('navigation.group.access_control')),
+            NavigationGroup::make()
+                ->label(__('navigation.group.settings')),
+        ]);
+    }
+
+    private function configureMiddleware(Panel $panel): Panel
+    {
+        return $panel
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
@@ -67,23 +100,41 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ])
-            ->colors([
-                'danger' => Color::Rose,
-                'gray' => Color::Slate,
-                'info' => Color::Blue,
-                'primary' => Color::Indigo,
-                'success' => Color::Emerald,
-                'warning' => Color::Amber,
-            ])
+            ]);
+    }
+
+    private function configureColors(Panel $panel): Panel
+    {
+        return $panel->colors([
+            'danger' => Color::Rose,
+            'gray' => Color::Slate,
+            'info' => Color::Blue,
+            'primary' => Color::Indigo,
+            'success' => Color::Emerald,
+            'warning' => Color::Amber,
+        ]);
+    }
+
+    private function configureAppearance(Panel $panel): Panel
+    {
+        return $panel
             ->databaseNotifications()
             ->favicon(asset('favicon/favicon.ico', app()->isProduction()))
-            ->font('Poppins')
-            ->plugins([
-                FilamentShieldPlugin::make(),
-                FilamentSpatieLaravelHealthPlugin::make()
-                    ->usingPage(HealthCheckResults::class),
-            ])
+            ->font('Poppins');
+    }
+
+    private function registerPlugins(Panel $panel): Panel
+    {
+        return $panel->plugins([
+            FilamentShieldPlugin::make(),
+            FilamentSpatieLaravelHealthPlugin::make()
+                ->usingPage(HealthCheckResults::class),
+        ]);
+    }
+
+    private function configureBehavior(Panel $panel): Panel
+    {
+        return $panel
             ->profile(page: EditProfile::class, isSimple: false)
             ->sidebarCollapsibleOnDesktop()
             ->spa()
