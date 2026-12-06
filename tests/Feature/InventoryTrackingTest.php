@@ -13,7 +13,7 @@ class InventoryTrackingTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test AC-001: Given a product with stock 5, When an order with qty 3 is completed, Then stock becomes 2. */
+    /** AC-001: Given a product with stock 5, When an order with qty 3 is completed, Then stock becomes 2. */
     public function test_stock_decreases_when_order_is_completed(): void
     {
         $product = Product::factory()->create(['stock_quantity' => 5]);
@@ -37,7 +37,7 @@ class InventoryTrackingTest extends TestCase
         $this->assertEquals(2, $product->stock_quantity);
     }
 
-    /** @test AC-002: Given stock 2, When user attempts qty 3, Then validation error is shown and order not saved. */
+    /** AC-002: Given stock 2, When user attempts qty 3, Then validation error is shown and order not saved. */
     public function test_validation_prevents_overselling(): void
     {
         $product = Product::factory()->create(['stock_quantity' => 2]);
@@ -47,7 +47,7 @@ class InventoryTrackingTest extends TestCase
         \App\Services\InventoryService::ensureSufficientStock($product, 3);
     }
 
-    /** @test AC-003: Given completed order qty 2, When order is cancelled, Then product stock increases by 2. */
+    /** AC-003: Given completed order qty 2, When order is cancelled, Then product stock increases by 2. */
     public function test_stock_restores_when_order_is_cancelled(): void
     {
         $product = Product::factory()->create(['stock_quantity' => 10]);
@@ -78,7 +78,7 @@ class InventoryTrackingTest extends TestCase
         $this->assertEquals(10, $product->stock_quantity);
     }
 
-    /** @test AC-004: Given item qty changes from 1 to 4, When saved, Then stock delta -3 is applied. */
+    /** AC-004: Given item qty changes from 1 to 4, When saved, Then stock delta -3 is applied. */
     public function test_stock_adjusts_for_quantity_changes(): void
     {
         $product = Product::factory()->create(['stock_quantity' => 10]);
@@ -128,7 +128,7 @@ class InventoryTrackingTest extends TestCase
         $this->assertEquals(6, $product->stock_quantity);
     }
 
-    /** @test AC-005: UI shows low-stock badge when stock_quantity <= low_stock_threshold. */
+    /** AC-005: UI shows low-stock badge when stock_quantity <= low_stock_threshold. */
     public function test_product_detects_low_stock_condition(): void
     {
         $product = Product::factory()->create([
