@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Services\AuthenticationService;
+use Filament\Facades\Filament;
 use Filament\Pages\SimplePage;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Table\Concerns\HasHeaderActions;
@@ -16,8 +16,8 @@ class Welcome extends SimplePage
 
     public function mount(): void
     {
-        if (AuthenticationService::isUserAuthenticated()) {
-            AuthenticationService::redirectToIntended();
+        if (Filament::auth()->check()) {
+            redirect()->intended(Filament::getDefaultPanel()->getRedirectUrl());
         }
     }
 
