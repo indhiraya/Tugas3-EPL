@@ -33,20 +33,20 @@ class StatsOverviewWidget extends BaseWidget
         return [
             $this->createStats(
                 __('widgets/stats-overview.stats.revenue.title'),
-                'orders',
+                StatsOverviewCalculator::TABLE_ORDERS,
                 'total_price',
                 $dateRange,
                 fn ($value) => 'Rp ' . $this->formatNumber($value)
             ),
             $this->createStats(
                 __('widgets/stats-overview.stats.new_customers.title'),
-                'customers',
+                StatsOverviewCalculator::TABLE_CUSTOMERS,
                 null,
                 $dateRange
             ),
             $this->createStats(
                 __('widgets/stats-overview.stats.new_orders.title'),
-                'orders',
+                StatsOverviewCalculator::TABLE_ORDERS,
                 null,
                 $dateRange
             ),
@@ -161,7 +161,7 @@ class StatsOverviewWidget extends BaseWidget
 
     private function buildTrendQuery(string $model, Carbon $startDate, Carbon $endDate, string $label): mixed
     {
-        $trend = $model === 'orders'
+        $trend = $model === StatsOverviewCalculator::TABLE_ORDERS
             ? Trend::query(OrderResource::getEloquentQuery()->notCancelled())
             : Trend::model(Customer::class);
 
