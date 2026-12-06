@@ -4,10 +4,10 @@ namespace App\Models;
 
 use App\Casts\MoneyCast;
 use App\Enums\OrderStatus;
-use App\Services\InventoryService;
-use App\Services\OrderCalculationService;
+use App\Observers\OrderObserver;
 use Database\Factories\OrderFactory;
 use Eloquent;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -55,6 +55,7 @@ use Illuminate\Support\Carbon;
  *
  * @mixin Eloquent
  */
+#[ObservedBy(OrderObserver::class)]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -80,21 +81,6 @@ class Order extends Model
         'total_price' => MoneyCast::class,
         'status' => OrderStatus::class,
     ];
-
-    protected static function booted(): void
-    {
-        static::saving(static function (Order $order): void {
-            $order->total_price = OrderCalculationService::calculateTotalPrice($order);
-        });
-
-        static::saved(static function (Order $order): void {
-            InventoryService::adjustForOrderSaved($order);
-        });
-
-        static::deleting(function (Order $order) {
-            OrderCalculationService::handleOrderDeletion($order);
-        });
-    }
 
     public function scopeNotCancelled(Builder $query): void
     {
