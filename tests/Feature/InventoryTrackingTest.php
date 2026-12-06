@@ -6,7 +6,9 @@ use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\InventoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class InventoryTrackingTest extends TestCase
@@ -42,9 +44,9 @@ class InventoryTrackingTest extends TestCase
     {
         $product = Product::factory()->create(['stock_quantity' => 2]);
 
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
 
-        \App\Services\InventoryService::ensureSufficientStock($product, 3);
+        InventoryService::ensureSufficientStock($product, 3);
     }
 
     /** AC-003: Given completed order qty 2, When order is cancelled, Then product stock increases by 2. */
@@ -121,7 +123,7 @@ class InventoryTrackingTest extends TestCase
             ],
         ];
 
-        \App\Services\InventoryService::adjustForOrderItemChanges($order, $newItems, $oldItems);
+        InventoryService::adjustForOrderItemChanges($order, $newItems, $oldItems);
 
         // Stock should be reduced by additional 3 (9 - 3 = 6)
         $product->refresh();
