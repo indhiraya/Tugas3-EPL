@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\Product;
 use App\Services\OrderFormValidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class OrderFormValidatorTest extends TestCase
@@ -70,5 +71,72 @@ class OrderFormValidatorTest extends TestCase
         ];
 
         $this->assertTrue(OrderFormValidator::validateInventoryAvailability($items));
+    }
+
+    public function test_validates_inventory_availability_returns_true_when_value_is_not_array(): void
+    {
+        $this->assertTrue(OrderFormValidator::validateInventoryAvailability('not-an-array'));
+    }
+
+    public function test_validates_inventory_availability_passes_when_stock_equals_quantity(): void
+    {
+        $product = Product::factory()->create(['stock_quantity' => 5]);
+
+        $items = [
+            [
+                'product_id' => $product->id,
+                'qty' => 5,
+            ],
+        ];
+
+        $this->assertTrue(OrderFormValidator::validateInventoryAvailability($items));
+    }
+
+    public function test_validates_inventory_availability_skips_item_when_product_not_found_in_database(): void
+    {
+        $items = [
+            [
+                'product_id' => 999999,
+                'qty' => 5,
+            ],
+        ];
+
+        $this->assertTrue(OrderFormValidator::validateInventoryAvailability($items));
+    }
+
+    public function test_validates_inventory_availability_runs_single_query_when_items_present(): void
+    {
+        $product = Product::factory()->create(['stock_quantity' => 10]);
+
+        $queryCount = 0;
+        DB::listen(function () use (&$queryCount): void {
+            $queryCount++;
+        });
+
+        OrderFormValidator::validateInventoryAvailability([
+            [
+                'product_id' => $product->id,
+                'qty' => 5,
+            ],
+        ]);
+
+        $this->assertSame(1, $queryCount);
+    }
+
+    public function test_validates_inventory_availability_runs_no_query_when_no_valid_items(): void
+    {
+        $queryCount = 0;
+        DB::listen(function () use (&$queryCount): void {
+            $queryCount++;
+        });
+
+        OrderFormValidator::validateInventoryAvailability([
+            [
+                'product_id' => 1,
+                'qty' => 0,
+            ],
+        ]);
+
+        $this->assertSame(0, $queryCount);
     }
 }
