@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Models\Order;
 use Flowframe\Trend\Trend;
+use Flowframe\Trend\TrendValue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -12,8 +14,8 @@ class OrderStatsCalculator
     /**
      * Calculate order statistics
      *
-     * @param  Builder<\App\Models\Order>  $baseQuery
-     * @param  Builder<\App\Models\Order>  $baseTrendQuery
+     * @param  Builder<Order>  $baseQuery
+     * @param  Builder<Order>  $baseTrendQuery
      * @return array<string, mixed>
      */
     public static function calculateStats(Builder $baseQuery, Builder $baseTrendQuery): array
@@ -38,8 +40,8 @@ class OrderStatsCalculator
     /**
      * Calculate trend data for orders
      *
-     * @param  Builder<\App\Models\Order>  $baseTrendQuery
-     * @return \Illuminate\Support\Collection<int, \Flowframe\Trend\TrendValue>
+     * @param  Builder<Order>  $baseTrendQuery
+     * @return Collection<int, TrendValue>
      */
     protected static function calculateTrendData(Builder $baseTrendQuery): Collection
     {
