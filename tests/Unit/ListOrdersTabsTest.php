@@ -24,7 +24,7 @@ class ListOrdersTabsTest extends TestCase
     {
         Filament::setCurrentPanel('admin');
 
-        $tabs = (new ListOrders())->getTabs();
+        $tabs = (new ListOrders)->getTabs();
 
         $this->assertSame(['all', 'new', 'processing', 'completed', 'cancelled'], array_keys($tabs));
 

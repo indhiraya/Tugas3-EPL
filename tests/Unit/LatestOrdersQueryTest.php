@@ -27,7 +27,7 @@ class LatestOrdersQueryTest extends TestCase
         $completed = Order::factory()->create(['status' => OrderStatus::Completed]);
         $cancelled = Order::factory()->create(['status' => OrderStatus::Cancelled]);
 
-        $widget = new LatestOrders();
+        $widget = new LatestOrders;
         $ids = $widget->table(Table::make($widget))->getQuery()->pluck('id');
 
         $this->assertTrue($ids->contains($new->id));

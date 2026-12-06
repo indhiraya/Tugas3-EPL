@@ -6,6 +6,7 @@ use App\Filament\Widgets\StatsOverviewWidget;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Number;
@@ -62,7 +63,7 @@ class StatsOverviewWidgetTest extends TestCase
     }
 
     /**
-     * @return array<int, \Filament\Widgets\StatsOverviewWidget\Stat>
+     * @return array<int, Stat>
      */
     private function getStatsFor(string $dateFilter): array
     {

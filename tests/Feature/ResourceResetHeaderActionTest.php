@@ -13,6 +13,7 @@ use App\Filament\Resources\Users\Pages\EditUser;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,7 +57,7 @@ class ResourceResetHeaderActionTest extends TestCase
     }
 
     /**
-     * @return array<int, \Filament\Actions\Action>
+     * @return array<int, Action>
      */
     private function headerActionsOf(object $instance): array
     {
