@@ -162,7 +162,7 @@ class StatsOverviewWidget extends BaseWidget
     private function buildTrendQuery(string $model, Carbon $startDate, Carbon $endDate, string $label): mixed
     {
         $trend = $model === 'orders'
-            ? Trend::query(OrderResource::getEloquentQuery()->where('status', '!=', 'cancelled'))
+            ? Trend::query(OrderResource::getEloquentQuery()->notCancelled())
             : Trend::model(Customer::class);
 
         $trend = $trend->between(start: $startDate, end: $endDate);
