@@ -5,11 +5,14 @@ namespace App\Services;
 use App\Helpers\DateRange;
 use App\Models\Customer;
 use App\Models\Order;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
 class StatsOverviewCalculator
 {
+    public const TABLE_ORDERS = 'orders';
+
+    public const TABLE_CUSTOMERS = 'customers';
+
     /**
      * Calculate statistics with trend comparison
      *
@@ -17,8 +20,10 @@ class StatsOverviewCalculator
      */
     public static function calculateTrendComparison(string $table, ?string $column, DateRange $range): array
     {
-        $current = self::getCurrentValue($table, $column, $range);
-        $previous = self::getPreviousValue($table, $column, $range);
+        $previousRange = $range->previous();
+
+        $current = self::getValueForPeriod($table, $column, $range);
+        $previous = self::getValueForPeriod($table, $column, $previousRange);
 
         $diff = $current - $previous;
         $trend = self::calculateTrend($diff);
@@ -27,84 +32,35 @@ class StatsOverviewCalculator
     }
 
     /**
-     * Get current period value
+     * Get the sum or count for a table within a single period
      */
-    protected static function getCurrentValue(string $table, ?string $column, DateRange $range): mixed
+    protected static function getValueForPeriod(string $table, ?string $column, DateRange $period): mixed
     {
-        return $column !== null
-            ? self::getSum($table, $column, $range->start, $range->end)
-            : self::getCount($table, $range->start, $range->end);
+        $query = self::buildPeriodQuery($table, $period);
+
+        return $column !== null ? $query->sum($column) : (int) $query->count();
     }
 
     /**
-     * Get previous period value
-     */
-    protected static function getPreviousValue(string $table, ?string $column, DateRange $range): mixed
-    {
-        return $column !== null
-            ? self::getSum($table, $column, $range->previous()->start, $range->previous()->end)
-            : self::getCount($table, $range->previous()->start, $range->previous()->end);
-    }
-
-    /**
-     * Calculate sum for a specific table and column
-     */
-    protected static function getSum(string $table, string $column, Carbon $startDate, Carbon $endDate): mixed
-    {
-        // SQL: SELECT SUM(:column) FROM orders
-        //      WHERE created_at BETWEEN :startDate AND :endDate
-        //      AND status != 'cancelled'
-        // SQL: SELECT SUM(:column) FROM orders
-        //      WHERE created_at BETWEEN :startDate AND :endDate
-        //      AND status != 'cancelled'
-        $query = Order::query()
-            ->withoutGlobalScopes()
-            ->whereBetween('created_at', [$startDate, $endDate]);
-
-        if ($table === 'orders') {
-            $query->where('status', '!=', 'cancelled');
-        }
-
-        return $query->sum($column);
-    }
-
-    /**
-     * Get count for a specific table
-     */
-    protected static function getCount(string $table, Carbon $startDate, Carbon $endDate): int
-    {
-        $query = self::buildCountQuery($table, $startDate, $endDate);
-
-        return (int) $query->count();
-    }
-
-    /**
-     * Build count query based on table type
+     * Build the base query for a table scoped to a date period
      *
      * @return Builder<Order> | Builder<Customer>
      */
-    protected static function buildCountQuery(string $table, Carbon $startDate, Carbon $endDate): Builder
+    protected static function buildPeriodQuery(string $table, DateRange $period): Builder
     {
-        if ($table === 'orders') {
-            // SQL: SELECT COUNT(*) FROM orders
-            //      WHERE created_at BETWEEN :startDate AND :endDate AND status != 'cancelled'
-            return Order::query()
-                ->withoutGlobalScopes()
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->where('status', '!=', 'cancelled');
+        // SQL: SELECT ... FROM orders WHERE created_at BETWEEN :start AND :end AND status != 'cancelled'
+        // SQL: SELECT ... FROM customers WHERE created_at BETWEEN :start AND :end
+        $query = $table === self::TABLE_CUSTOMERS
+            ? Customer::query()
+            : Order::query()->withoutGlobalScopes();
+
+        $query->whereBetween('created_at', [$period->start, $period->end]);
+
+        if ($table === self::TABLE_ORDERS) {
+            $query->notCancelled();
         }
 
-        if ($table === 'customers') {
-            // SQL: SELECT COUNT(*) FROM customers WHERE created_at BETWEEN :startDate AND :endDate
-            return Customer::query()
-                ->whereBetween('created_at', [$startDate, $endDate]);
-        }
-
-        // Default fallback to orders
-        // SQL: SELECT COUNT(*) FROM orders WHERE created_at BETWEEN :startDate AND :endDate
-        return Order::query()
-            ->withoutGlobalScopes()
-            ->whereBetween('created_at', [$startDate, $endDate]);
+        return $query;
     }
 
     /**
