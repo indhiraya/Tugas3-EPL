@@ -18,7 +18,7 @@ class ChartDataService
     public static function getOrdersChartData(): array
     {
         return self::buildTrendData(
-            Trend::query(Order::query()->withoutGlobalScopes()->where('status', '!=', 'cancelled')),
+            Trend::query(Order::query()->withoutGlobalScopes()->notCancelled()),
             now()->startOfYear(),
             now()->endOfYear()
         );
