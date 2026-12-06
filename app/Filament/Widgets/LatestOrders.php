@@ -23,7 +23,7 @@ class LatestOrders extends BaseWidget
         return $table
             // SQL: SELECT * FROM orders WHERE status != 'cancelled' ORDER BY created_at DESC
             ->query(
-                OrderResource::getEloquentQuery()->where('status', '!=', 'cancelled')
+                OrderResource::getEloquentQuery()->notCancelled()
             )
             ->defaultPaginationPageOption(5)
             ->defaultSort('created_at', 'desc')
