@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
 use Flowframe\Trend\Trend;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -20,9 +21,9 @@ class OrderStatsCalculator
         // Clone to avoid mutating the shared page table query builder
         $stats = $baseQuery->clone()->selectRaw(implode(', ', [
             'COUNT(*) as total_orders',
-            "SUM(CASE WHEN status IN ('new', 'processing') THEN 1 ELSE 0 END) as open_orders",
+            'SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as open_orders',
             'AVG(total_price) as avg_price',
-        ]))->first();
+        ]), [OrderStatus::New->value, OrderStatus::Processing->value])->first();
 
         $orderData = self::calculateTrendData($baseTrendQuery);
 
