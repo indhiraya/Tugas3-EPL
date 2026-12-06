@@ -82,6 +82,7 @@ class Order extends Model
         'status' => OrderStatus::class,
     ];
 
+    /** @param  Builder<Order>  $query */
     public function scopeNotCancelled(Builder $query): void
     {
         $query->where('status', '!=', OrderStatus::Cancelled->value);
