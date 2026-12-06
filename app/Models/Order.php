@@ -38,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @method static OrderFactory factory($count = null, $state = [])
  * @method static Builder<static>|Order newModelQuery()
  * @method static Builder<static>|Order newQuery()
+ * @method static Builder<static>|Order notCancelled()
  * @method static Builder<static>|Order onlyTrashed()
  * @method static Builder<static>|Order query()
  * @method static Builder<static>|Order whereCreatedAt($value)
@@ -93,6 +94,11 @@ class Order extends Model
         static::deleting(function (Order $order) {
             OrderCalculationService::handleOrderDeletion($order);
         });
+    }
+
+    public function scopeNotCancelled(Builder $query): void
+    {
+        $query->where('status', '!=', OrderStatus::Cancelled->value);
     }
 
     /** @return BelongsTo<Customer,$this> */
