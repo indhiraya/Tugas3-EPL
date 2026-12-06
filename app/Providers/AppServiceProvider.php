@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Http\Responses\LogoutResponse;
-use App\Services\EnvironmentService;
 use App\Services\FilamentConfigurationService;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
@@ -35,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::unguard();
 
-        if (EnvironmentService::isProduction()) {
+        if (app()->isProduction()) {
             URL::forceScheme('https');
         }
 
