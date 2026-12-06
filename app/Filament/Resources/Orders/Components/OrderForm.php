@@ -3,8 +3,6 @@
 namespace App\Filament\Resources\Orders\Components;
 
 use App\Models\Order;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Repeater;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
@@ -25,14 +23,14 @@ class OrderForm
             Group::make()
                 ->schema([
                     Section::make(__('resources/order.details'))
-                        ->schema(static::getDetailsFormSchema()),
+                        ->schema(OrderDetailsForm::getSchema()),
 
                     Section::make(__('resources/order.items'))
                         ->headerActions([
-                            static::getResetItemsAction(),
+                            OrderItemsRepeater::getResetAction(),
                         ])
                         ->schema([
-                            static::getItemsRepeater(),
+                            OrderItemsRepeater::getRepeater(),
                         ]),
                 ])
                 ->columnSpan(['lg' => fn (?Order $record): int => $record === null ? 3 : 2]),
@@ -65,21 +63,5 @@ class OrderForm
                 ->columnSpan(['lg' => 1])
                 ->hidden(fn (?Order $record): bool => $record === null),
         ];
-    }
-
-    /** @return array<Component> */
-    public static function getDetailsFormSchema(): array
-    {
-        return OrderDetailsForm::getSchema();
-    }
-
-    public static function getResetItemsAction(): Action
-    {
-        return OrderItemsRepeater::getResetAction();
-    }
-
-    public static function getItemsRepeater(): Repeater
-    {
-        return OrderItemsRepeater::getRepeater();
     }
 }

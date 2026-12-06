@@ -2,7 +2,8 @@
 
 namespace App\Filament\Resources\Orders\Pages;
 
-use App\Filament\Resources\Orders\Components\OrderForm;
+use App\Filament\Resources\Orders\Components\OrderDetailsForm;
+use App\Filament\Resources\Orders\Components\OrderItemsRepeater;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Customer;
 use App\Models\Order;
@@ -46,14 +47,14 @@ class CreateOrder extends CreateRecord
             Step::make(__('resources/order.details'))
                 ->icon('heroicon-o-identification')
                 ->schema([
-                    Section::make()->schema(OrderForm::getDetailsFormSchema())->columns(),
+                    Section::make()->schema(OrderDetailsForm::getSchema())->columns(),
                 ]),
 
             Step::make(__('resources/order.items'))
                 ->icon('heroicon-o-shopping-bag')
                 ->schema([
                     Section::make()->schema([
-                        OrderForm::getItemsRepeater(),
+                        OrderItemsRepeater::getRepeater(),
                     ]),
                 ]),
         ];
