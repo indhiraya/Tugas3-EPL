@@ -40,7 +40,7 @@ class OrderForm
                         OrderItemsRepeater::getRepeater(),
                     ]),
             ])
-            ->columnSpan(['lg' => fn (?Order $record): int => $record === null ? 3 : 2]);
+            ->columnSpan(['lg' => 2]);
     }
 
     private static function getTimestampsAndTotalColumn(): Component
@@ -51,8 +51,7 @@ class OrderForm
                 static::getTotalAndPaymentsSection(),
             ])
             ->compact()
-            ->columnSpan(['lg' => 1])
-            ->hidden(fn (?Order $record): bool => $record === null);
+            ->columnSpan(['lg' => 1]);
     }
 
     private static function getTimestampsSection(): Component
@@ -65,8 +64,7 @@ class OrderForm
                 TextEntry::make('updated_at')
                     ->state(fn (Order $record): ?string => $record->updated_at?->setTimezone(static::TIMEZONE)->diffForHumans()),
             ])
-            ->columnSpan(['lg' => 1])
-            ->hidden(fn (?Order $record): bool => $record === null);
+            ->columnSpan(['lg' => 1]);
     }
 
     private static function getTotalAndPaymentsSection(): Component
@@ -79,7 +77,6 @@ class OrderForm
 
                 OrderPaymentsRepeater::getRepeater(),
             ])
-            ->columnSpan(['lg' => 1])
-            ->hidden(fn (?Order $record): bool => $record === null);
+            ->columnSpan(['lg' => 1]);
     }
 }
