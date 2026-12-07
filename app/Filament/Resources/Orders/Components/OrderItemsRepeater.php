@@ -6,7 +6,7 @@ use App\Enums\OrderStatus;
 use App\Filament\Resources\Products\ProductResource;
 use App\Models\Order;
 use App\Models\Product;
-use App\Services\OrderFormValidator;
+use App\Services\Orders\OrderFormValidator;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;

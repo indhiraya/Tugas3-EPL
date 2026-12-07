@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Models\Product;
-use App\Services\OrderFormValidator;
+use App\Services\Orders\OrderFormValidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
