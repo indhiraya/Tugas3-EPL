@@ -3,7 +3,7 @@
 namespace App\Filament\Exports;
 
 use App\Models\Product;
-use App\Services\NotificationBodyBuilder;
+use App\Services\Support\NotificationBodyBuilder;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;

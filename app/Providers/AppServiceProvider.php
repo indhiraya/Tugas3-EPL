@@ -3,7 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Responses\LogoutResponse;
-use App\Services\FilamentConfigurationService;
+use App\Services\Support\FilamentConfigurationService;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
 use Filament\Facades\Filament;
