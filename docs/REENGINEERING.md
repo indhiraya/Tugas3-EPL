@@ -1,6 +1,6 @@
-# Reengineering cafe-pos — Tahap 1, 2-A, 2-B, 2-C, 2-D, 2-E
+# Reengineering cafe-pos — Tahap 1, 2-A, 2-B, 2-C, 2-D, 2-E, 2-F
 
-Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Tahap 2-C mengubah 6 dari 10 service (lihat C.2-C) dari static menjadi ber-instance (DI) — HANYA hapus `static`, ganti `static::`/`self::` ke `$this->`, dan ubah cara pemanggil me-resolve instance; tidak ada perubahan logika, nama method, visibilitas, parameter, atau nilai kembalian. Tahap 2-D (lihat C.2-D) mengubah `PaymentSettlementService` ke DI, memperbaiki eager-load N+1 di aksi cetak PDF, menghapus relasi warisan `Order::payment()`, dan memisahkan penyesuaian stok ke event `OrderStatusChanged` + listener. Tahap 2-E (lihat C.2-E) mengubah `OrderFormValidator` ke DI (service ber-DI terakhir, kecuali `NotificationBodyBuilder`/`FilamentConfigurationService` yang tetap static per keputusan B.5), menerapkan aturan sanitasi referensi `PaymentSettlementService` ke jalur tulis Repeater pembayaran (perubahan perilaku disengaja), mengevaluasi (tanpa mengerjakan) constraint unik `order_item`, dan memperbaiki 2 kategori PHPStan tanpa risiko perilaku. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace/gaya panggilan/arsitektur SAAT ditulis (Tahap 1/2-A, sebelum 2-B/2-C/2-D/2-E) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur dan gaya panggilan terkini ada di bagian C dan D.
+Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Tahap 2-C mengubah 6 dari 10 service (lihat C.2-C) dari static menjadi ber-instance (DI) — HANYA hapus `static`, ganti `static::`/`self::` ke `$this->`, dan ubah cara pemanggil me-resolve instance; tidak ada perubahan logika, nama method, visibilitas, parameter, atau nilai kembalian. Tahap 2-D (lihat C.2-D) mengubah `PaymentSettlementService` ke DI, memperbaiki eager-load N+1 di aksi cetak PDF, menghapus relasi warisan `Order::payment()`, dan memisahkan penyesuaian stok ke event `OrderStatusChanged` + listener. Tahap 2-E (lihat C.2-E) mengubah `OrderFormValidator` ke DI (service ber-DI terakhir, kecuali `NotificationBodyBuilder`/`FilamentConfigurationService` yang tetap static per keputusan B.5), menerapkan aturan sanitasi referensi `PaymentSettlementService` ke jalur tulis Repeater pembayaran (perubahan perilaku disengaja), mengevaluasi (tanpa mengerjakan) constraint unik `order_item`, dan memperbaiki 2 kategori PHPStan tanpa risiko perilaku. Tahap 2-F (lihat C.2-F) mengarakterisasi celah overselling lewat dua baris repeater produk sama (TIDAK diperbaiki), mengoreksi bug transkripsi di D.1.g, melengkapi temuan dan "Pekerjaan lanjutan dan keterbatasan", serta memperbarui README.md. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace/gaya panggilan/arsitektur SAAT ditulis (Tahap 1/2-A, sebelum 2-B/2-C/2-D/2-E/2-F) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur dan gaya panggilan terkini ada di bagian C dan D.
 
 ## A. Reverse engineering
 
@@ -155,6 +155,26 @@ erDiagram
 | `method.notFound` | 1 | `StatsOverviewCalculator.php:60` — false positive yang sudah diverifikasi Tahap 2-A (`notCancelled()` hanya dipanggil pada cabang `$table === TABLE_ORDERS`, terbukti lewat test yang lulus tanpa exception untuk cabang Customer). Tidak diperbaiki, TANPA `@phpstan-ignore`. |
 | **Total** | **12** | |
 
+### C.2-F Batch 2-F: karakterisasi overselling, koreksi dokumen, README
+
+- Commit 1 (`test:`) — karakterisasi overselling lewat dua baris repeater produk sama (stok 10, qty 6+6). **Hasil yang teramati**: form TIDAK menolak, order tersimpan 2 baris `order_item` (total qty 12), dan saat status dipindah ke Processing, `stock_quantity` produk menjadi **NEGATIF (10 → -2)** — overselling nyata terjadi. TIDAK diperbaiki. Sebab (`app/Services/Orders/OrderFormValidator.php:80-91`, `hasSufficientStock()`): method membandingkan qty TIAP BARIS satu per satu terhadap stok yang sama dalam satu `foreach`, tanpa menjumlahkan qty per `product_id` dulu; `fetchStockLevels()` (baris 69-74) mengambil stok sekali lewat `pluck('stock_quantity','id')` dan nilai itu tidak dikurangi antar iterasi, sehingga baris kedua tidak "melihat" baris pertama sudah memakai sebagian stok yang sama.
+- Commit ini (`docs:`) — koreksi tabel D.1.g (bug transkripsi Total, lihat catatan di D.1.g) dan pelengkapan temuan di bawah.
+
+#### Temuan tambahan (dikonsolidasikan, Tahap 2-F)
+
+1. **Efek samping aturan masking `sanitizeReference()`** (`app/Services/Payments/PaymentSettlementService.php:124-135`, diterapkan ke Repeater sejak commit `5e2fa78`): regex kedua (`/\b\d{3,4}\b/` → `'***'`) menyamarkan SETIAP angka 3-4 digit yang berdiri sendiri (word boundary), bukan hanya kode CVV. Referensi pembayaran berisi nomor non-sensitif seperti "INV-2024-456" atau "Order #123" ikut tersamarkan menjadi "INV-2024-***"/"Order #***" — efek samping yang melekat pada aturan service aslinya (bukan bug baru dari penerapan di Repeater), belum pernah dipisah antara "kode rahasia pendek" vs "nomor referensi/invoice pendek".
+2. **Validasi jumlah > 0 sudah ada SEBELUM Tahap 2-E**: `OrderPaymentsRepeater::getAmountField()` (`->minValue(1)`/`->required()`) sudah menolak amount ≤ 0 sejak sebelum commit `5e2fa78`, diverifikasi empiris (lihat C.2-E). Jadi **satu-satunya perubahan perilaku nyata** di commit `5e2fa78` adalah masking referensi (butir 1 di atas) — bagian "jumlah > 0" pada pesan commit itu hanya menambah tes karakterisasi, bukan kode baru.
+3. **`DateRangeService::getCarbonInstancesFromDateString()` melempar exception pada string tanggal tak valid, BUKAN fallback ke `now()`** (`app/Services/Reporting/DateRangeService.php:21-24`, diverifikasi Tahap 2-D lewat tinker): `Carbon::createFromFormat()` yang gagal total mem-parse melempar `Carbon\Exceptions\InvalidFormatException`; pengecekan `!== null` di kode untuk fallback ke `now()` tidak pernah tercapai lewat jalur input yang benar-benar tak bisa diparse (hanya tercapai untuk kasus yang secara struktural valid tapi overflow numerik, mis. "32/13/2026", yang di-"maafkan" Carbon dengan overflow tanggal, bukan null).
+4. **Hasil karakterisasi overselling** (butir 1 di atas): dua baris repeater produk sama bisa membuat stok negatif; `OrderFormValidator` tidak menjumlahkan qty per produk sebelum membandingkan ke stok.
+5. **Keputusan constraint unik `order_item(order_id, product_id)`**: TIDAK DIKERJAKAN (Tahap 2-E) karena form membolehkan baris produk duplikat — bukti tambahan dari butir 1/4: bukan hanya soal keunikan baris, tapi *constraint unik saja tidak akan mencegah overselling* (constraint mencegah DUA BARIS dengan `product_id` sama, tapi masalah intinya adalah validasi stok yang tidak menjumlahkan, bukan soal baris ganda itu sendiri — menambah constraint TANPA memperbaiki `hasSufficientStock()` dulu tidak menutup celah overselling, hanya memindahkannya dari "dua baris" ke "satu baris qty besar" yang validasinya SAMA TIDAK BENAR untuk kasus lain, mis. edit berulang). Opsi lanjutan tetap seperti tercatat di Tahap 2-E: (i) perbaiki `hasSufficientStock()` agar menjumlahkan qty per `product_id` DULU sebelum membandingkan ke stok (menutup celah overselling, perubahan perilaku: pesanan yang sebelumnya lolos karena tidak teragregasi akan mulai ditolak), opsional diikuti constraint DB sebagai pengaman lapis kedua; atau (ii) status quo, tanpa perubahan perilaku, celah overselling tetap ada.
+
+#### Pekerjaan lanjutan dan keterbatasan (Tahap 2-F)
+
+- **Filament 5.12 ditahan**: `composer.json` mengunci `filament/filament: ~5.11.0`. Diverifikasi lewat `composer audit` (read-only, tidak menjalankan update/require): **18 advisory keamanan** pada 7 paket (`filament/filament`, `filament/schemas`, `filament/support`, `filament/tables`, dll., rentang terdampak `>=5.0.0,<5.12.1`) — judul yang muncul antara lain "Mounted action authorization can be bypassed" dan "Hidden pivot attributes may be exposed in relationship UI state". Selain itu, menurut informasi yang diberikan pengguna (belum diverifikasi independen oleh asisten lewat upgrade sungguhan, karena upgrade di luar cakupan dan dilarang tanpa izin eksplisit): Filament 5.12 membawa regresi yang menyebabkan baris `order_item` duplikat saat mengedit repeater. Upgrade butuh keputusan terpisah (menimbang 18 advisory vs risiko regresi repeater), di luar cakupan batch reengineering ini.
+- **12 error PHPStan tersisa**: lihat tabel "Error PHPStan tersisa dan alasannya" di C.2-E — `method.deprecated` (5, terkait versi Filament yang ditahan di atas), `property.nonObject` (4, memperbaikinya mengubah perilaku kasus null), `argument.type` (1), `nullsafe.neverNull` (1, belum dibuktikan benar untuk semua kasus runtime), `method.notFound` (1, false positive terverifikasi).
+- **Nota (invoice) masih memakai `@inject`**: `resources/views/invoice.blade.php` menyuntik `PaymentSettlementService` langsung ke view (`@inject('paymentSettlementService', ...)`, Tahap 2-D). View "tahu" tentang service aplikasi — bukan pelanggaran arsitektur yang gawat untuk sebuah Blade partial nota PDF, tapi tetap meninggalkan logika kalkulasi (paid/change amount) di lapisan presentasi, bukan di-precompute oleh pemanggil (`OrderTable::getPdfAction()`). Opsi (A) dari Tahap 2-D (method pembangun data `invoiceViewData()`) tetap menjadi alternatif yang belum dikerjakan, dengan trade-off yang sama seperti dianalisis saat itu (memperluas area perubahan ke aksi cetak dan 3 berkas tes nota).
+- **Celah overselling** (temuan butir 1/4/5 di atas): dicatat, tidak diperbaiki.
+
 ## D. Metrik "sebelum reengineering" (hanya angka hasil ukur, Tahap 2-A)
 
 > Angka D.1-D.5 di bawah adalah baseline SEBELUM batch kode produksi apa pun (termasuk sebelum 2-B). Batch 2-B (pemindahan murni, tanpa ubah logika/method) **tidak mengubah** jumlah method static maupun jumlah file per lapisan secara total — hanya lokasi/namespace-nya. D.1.c dan D.3.c di bawah mencatat skrip PERSIS yang dipakai supaya bisa diulang di akhir proyek untuk dibandingkan apple-to-apple.
@@ -230,9 +250,31 @@ Koreksi: Tahap 1 tidak menyebutkan total angka ini secara eksplisit tervalidasi;
 | `Reporting/StatsOverviewCalculator.php` | 0 | 0 |
 | `Support/FilamentConfigurationService.php` | 1 | 1 (tetap static, keputusan B.5) |
 | `Support/NotificationBodyBuilder.php` | 3 | 3 (tetap static, keputusan B.5) |
-| **Total `app/Services`** | **18** | **11** |
+| **Total `app/Services`** | **11** | **4** |
 
 `app/Filament` total method static: **169 → 170** (+1, `OrderPaymentsRepeater::sanitizeReferenceInData()` baru dari commit 2 — method baru milik Filament sendiri, bukan pengurangan dari service manapun).
+
+**Koreksi (Tahap 2-F)**: baris Total di atas SEBELUMNYA salah tertulis "18 → 11" (nilai itu adalah baris Total tabel D.1.f/2-D, tertranskripsi ulang secara keliru, bukan hasil penjumlahan baris-baris tabel D.1.g ini sendiri). Setiap baris individual tabel ini sudah benar sejak awal (`OrderFormValidator.php` 7→0, lainnya tidak berubah); yang salah hanya baris Total-nya. Dikoreksi di sini menjadi **11 → 4** (0+0+7+0+0+0+0+0+1+3=11 sebelum; 0+0+0+0+0+0+0+0+1+3=4 sesudah — diverifikasi ulang dengan skrip D.1.c pada Tahap 2-F, lihat D.1.h), cocok dengan ekspektasi "`app/Services` 40 awal → 4 akhir".
+
+#### D.1.h Angka static AKHIR (Tahap 2-F, skrip D.1.c dijalankan ulang persis)
+
+| Berkas | Jumlah |
+|---|---|
+| `Inventory/InventoryService.php` | 0 |
+| `Orders/OrderCalculationService.php` | 0 |
+| `Orders/OrderFormValidator.php` | 0 |
+| `Payments/PaymentSettlementService.php` | 0 |
+| `Reporting/ChartDataService.php` | 0 |
+| `Reporting/DateRangeService.php` | 0 |
+| `Reporting/OrderStatsCalculator.php` | 0 |
+| `Reporting/StatsOverviewCalculator.php` | 0 |
+| `Support/FilamentConfigurationService.php` | 1 |
+| `Support/NotificationBodyBuilder.php` | 3 |
+| **Total `app/Services`** | **4** |
+
+Perjalanan lengkap: **40** (baseline Tahap 2-A) → 18 (akhir 2-C) → 11 (akhir 2-D) → 4 (akhir 2-E, bertahan sampai 2-F — batch ini tidak mengubah kode produksi service apa pun). 4 sisa adalah **SELURUHNYA** milik `app/Services/Support/`: `FilamentConfigurationService.php` (1 method) dan `NotificationBodyBuilder.php` (3 method) — keduanya SENGAJA tetap static per keputusan B.5 (tidak ada rencana mengubah).
+
+`app/Filament` total method static: **169 → 170**, tetap 170 di Tahap 2-F (tidak ada perubahan). Penyebab kenaikan dari 169: method baru `OrderPaymentsRepeater::sanitizeReferenceInData()` (`protected static function`, Tahap 2-E commit 2) — method BARU milik kelas Filament itu sendiri untuk menerapkan sanitasi referensi pembayaran, bukan method yang berpindah dari service manapun.
 
 #### D.1.c Skrip persis (untuk diulang di akhir proyek)
 
@@ -255,6 +297,8 @@ find app/Filament -name "*.php" -exec grep -E "^\s*(public|protected|private)?\s
 **Setelah Tahap 2-D**: **157 lulus, 442 assertion** (diverifikasi setelah commit 6 batch 2-D, sebelum commit docs ini). Riwayat per batch: 146 (17c8a11) → 148 (akhir 2-A) → 148 (akhir 2-B, murni pemindahan) → 149 (akhir 2-C) → 157 (akhir 2-D, sebelum docs).
 
 **Setelah Tahap 2-E**: **160 lulus, 463 assertion** (diverifikasi setelah commit 4b, sebelum docs ini). Riwayat lanjutan: 157 (akhir 2-D) → 159 (commit 2, +2 tes jumlah 0/negatif, net +2 karena tes ke-2 persistence diubah bukan ditambah) → 160 (commit 3, +1 tes karakterisasi duplikat produk) → 160 (commit 4a/4b, tidak ada tes baru).
+
+**Setelah Tahap 2-F**: **161 lulus, 472 assertion** (commit 1, +1 tes karakterisasi overselling; commit docs tidak menambah tes).
 
 ### D.3 Jumlah berkas per lapisan (`find <folder> -name '*.php' | wc -l`, total 85, cocok dengan Tahap 1)
 
@@ -308,6 +352,8 @@ Catatan setelah 2-D: total `app/` **85 → 87** (skrip di atas dijalankan ulang 
 
 Catatan setelah 2-E: total `app/` tetap **87** (tidak ada berkas kelas baru/hilang; batch ini hanya mengubah isi method dan menambah 2 method baru di berkas yang sudah ada — `sanitizeReferenceInData()` di `OrderPaymentsRepeater.php`).
 
+Catatan setelah 2-F: total `app/` tetap **87** (batch ini hanya menambah 1 berkas tes, tidak ada berkas `app/` baru/hilang).
+
 #### D.3.d Struktur `app/Services` setelah batch 2-B (untuk referensi, bukan baseline "sebelum")
 
 ```
@@ -340,6 +386,8 @@ Hasil: **0 baris duplikat** dari total **181 baris** di tabel `order_item` (data
 **Setelah Tahap 2-D**: **22 error** (turun dari 25). Turun pada commit 2 (PaymentSettlementService ke DI): 3 error `staticClassAccess.privateMethod` milik `PaymentSettlementService.php` hilang alami lewat `$this->`. Tetap 22 di commit 3 (fix eager-load), 4 (hapus `Order::payment()`), dan 6 (event stok) — diverifikasi tiap commit, tidak ada error baru. Sisa 22 = 4 `staticClassAccess.privateMethod` (`OrderForm.php`, di luar cakupan 2-D) + 18 lainnya (kategori sama seperti Tahap 1, lihat tabel kategori di laporan Tahap 1).
 
 **Setelah Tahap 2-E**: **12 error** (turun dari 22). Tetap 22 di commit 1-3 (OrderFormValidator DI, aturan pembayaran, karakterisasi duplikat — tidak menyentuh kategori PHPStan apa pun). Turun ke 18 di commit 4a (`staticClassAccess.privateMethod` di `OrderForm.php`, -4). Turun ke 12 di commit 4b (`return.type` pada Builder generik, -6). Rincian 12 sisa: lihat tabel "Error PHPStan tersisa dan alasannya" di C.2-E.
+
+**Setelah Tahap 2-F**: tetap **12 error** (batch ini hanya menambah 1 tes karakterisasi dan dokumentasi, tidak menyentuh kode produksi yang dianalisis PHPStan).
 
 ### D.6 Lizard / PhpMetrics / jscpd
 
