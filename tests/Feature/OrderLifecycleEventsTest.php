@@ -68,6 +68,32 @@ class OrderLifecycleEventsTest extends TestCase
         $this->assertSame(10, $product->fresh()->stock_quantity);
     }
 
+    /**
+     * Kasus "pesanan dibuat langsung dengan status yang mengonsumsi stok"
+     * (ditulis sebelum batch event stok, sesuai instruksi). Order::saved()
+     * untuk INSERT awal selalu isDirty('status')=true dengan
+     * getOriginal('status')=null (model baru, belum ada original) --
+     * tapi item tidak mungkin ada pada saat itu (butuh order_id yang baru
+     * terbit). Item baru bisa ditambahkan SETELAH order tersimpan, dan
+     * save() yang dipicu touch() dari OrderItem itu TIDAK lagi
+     * isDirty('status') (status tak berubah lagi). Jadi stok TIDAK
+     * berkurang sama sekali dalam skenario ini -- diverifikasi lewat
+     * tinker, dipin di sini apa adanya, bukan perilaku yang diinginkan
+     * atau diperbaiki.
+     */
+    public function test_creating_an_order_directly_with_a_stock_consuming_status_does_not_deduct_stock_for_items_added_after(): void
+    {
+        $product = $this->visibleProduct(stock: 10);
+
+        $order = Order::factory()->create(['status' => OrderStatus::Processing]);
+        $this->assertSame(10, $product->fresh()->stock_quantity);
+
+        $order->items()->create(['product_id' => $product->id, 'qty' => 4, 'unit_price' => 1000]);
+
+        $this->assertFalse($order->isDirty('status'));
+        $this->assertSame(10, $product->fresh()->stock_quantity);
+    }
+
     public function test_deleting_an_order_also_deletes_its_payments(): void
     {
         $order = Order::factory()->create(['status' => OrderStatus::Completed]);
