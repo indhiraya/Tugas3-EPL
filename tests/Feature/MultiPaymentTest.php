@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\DTOs\PaymentData;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Filament\Resources\Orders\Components\OrderTable;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
@@ -213,11 +214,7 @@ class MultiPaymentTest extends TestCase
         ]);
 
         // Test that the invoice template can render without errors
-        $html = view('invoice', [
-            'order' => $order,
-            'paidAmount' => app(PaymentSettlementService::class)->getPaidAmount($order) / 100,
-            'changeAmount' => app(PaymentSettlementService::class)->getChangeAmount($order) / 100,
-        ])->render();
+        $html = view('invoice', OrderTable::buildInvoiceViewData($order))->render();
 
         $this->assertStringContainsString('PAYMENTS', $html);
         $this->assertStringContainsString('CASH', $html);

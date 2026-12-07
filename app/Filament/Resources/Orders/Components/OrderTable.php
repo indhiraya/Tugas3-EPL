@@ -180,9 +180,13 @@ class OrderTable
      * Prepare the data the invoice (nota) view needs, so the view only
      * displays pre-computed values instead of resolving services itself.
      *
+     * Public so tests that render the view directly (outside getPdfAction())
+     * can reuse this exact production code path instead of recomputing the
+     * same values themselves (Batch 2-J).
+     *
      * @return array{order: Order, paidAmount: float, changeAmount: float}
      */
-    protected static function buildInvoiceViewData(Order $record): array
+    public static function buildInvoiceViewData(Order $record): array
     {
         $paymentSettlementService = app(PaymentSettlementService::class);
 

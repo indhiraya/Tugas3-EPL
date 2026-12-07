@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Filament\Resources\Orders\Components\OrderTable;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
@@ -16,11 +17,10 @@ use Tests\TestCase;
  * (nota) before invoice.blade.php stops depending on @inject (Batch 2-I).
  * Must stay green, unchanged, after the refactor.
  *
- * renderInvoice() already passes 'paidAmount'/'changeAmount' the way the
- * refactored view will consume them; the current @inject-based view simply
- * ignores those extra variables and recomputes the same values internally
- * via the same PaymentSettlementService, so these assertions hold both
- * before and after the refactor.
+ * renderInvoice() reuses OrderTable::buildInvoiceViewData() -- the exact
+ * production code path getPdfAction() calls (Batch 2-J) -- instead of
+ * recomputing paidAmount/changeAmount itself, so these tests actually
+ * guard that path.
  */
 class InvoiceCharacterizationTest extends TestCase
 {
@@ -37,13 +37,23 @@ class InvoiceCharacterizationTest extends TestCase
 
     private function renderInvoice(Order $order): string
     {
-        $paymentSettlementService = app(PaymentSettlementService::class);
+        return view('invoice', OrderTable::buildInvoiceViewData($order))->render();
+    }
 
-        return view('invoice', [
-            'order' => $order,
-            'paidAmount' => $paymentSettlementService->getPaidAmount($order) / 100,
-            'changeAmount' => $paymentSettlementService->getChangeAmount($order) / 100,
-        ])->render();
+    /**
+     * Reads the formatted number inside the <td> for a given row label (e.g.
+     * "TOTAL PAID"), rather than a loose substring search -- the invoice also
+     * shows TOTAL PRICE, which can share the same digits as TOTAL PAID when
+     * an order is paid in full, so a plain assertStringContainsString() on
+     * the number alone would not actually pin the TOTAL PAID/CHANGE row.
+     */
+    private function extractRowValue(string $html, string $label): ?string
+    {
+        if (! preg_match('/' . preg_quote($label, '/') . '<\/th>\s*<td[^>]*>\s*([\d,]+)\s*<\/td>/', $html, $matches)) {
+            return null;
+        }
+
+        return $matches[1];
     }
 
     public function test_invoice_shows_exact_paid_amount_and_per_method_breakdown_for_multi_payment_order(): void
@@ -94,8 +104,7 @@ class InvoiceCharacterizationTest extends TestCase
         $this->assertStringContainsString('E-WALLET', $html);
         $this->assertStringContainsString('GOPAY-456', $html);
         $this->assertStringContainsString(number_format(20), $html);
-        $this->assertStringContainsString('TOTAL PAID', $html);
-        $this->assertStringContainsString(number_format(100), $html); // total paid, fully settled
+        $this->assertSame(number_format(100), $this->extractRowValue($html, 'TOTAL PAID')); // fully settled
         $this->assertStringNotContainsString('CHANGE', $html); // no overpayment, no change row
     }
 
@@ -122,10 +131,8 @@ class InvoiceCharacterizationTest extends TestCase
         $html = $this->renderInvoice($order);
 
         $this->assertStringContainsString('CASH', $html);
-        $this->assertStringContainsString('TOTAL PAID', $html);
-        $this->assertStringContainsString(number_format(100), $html);
-        $this->assertStringContainsString('CHANGE', $html);
-        $this->assertStringContainsString(number_format(25), $html);
+        $this->assertSame(number_format(100), $this->extractRowValue($html, 'TOTAL PAID'));
+        $this->assertSame(number_format(25), $this->extractRowValue($html, 'CHANGE'));
     }
 
     /**
