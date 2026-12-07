@@ -19,7 +19,7 @@ class InventoryServiceTest extends TestCase
         $product = Product::factory()->create(['stock_quantity' => 10]);
 
         // Should not throw exception
-        InventoryService::ensureSufficientStock($product, 5);
+        app(InventoryService::class)->ensureSufficientStock($product, 5);
 
         $this->assertTrue(true); // Test passes if no exception thrown
     }
@@ -31,7 +31,7 @@ class InventoryServiceTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Insufficient stock. Available: 2, Requested: 3');
 
-        InventoryService::ensureSufficientStock($product, 3);
+        app(InventoryService::class)->ensureSufficientStock($product, 3);
     }
 
     public function test_ensure_sufficient_stock_allows_zero_or_negative_quantity(): void
@@ -39,8 +39,8 @@ class InventoryServiceTest extends TestCase
         $product = Product::factory()->create(['stock_quantity' => 0]);
 
         // Should not throw exception for zero or negative quantities
-        InventoryService::ensureSufficientStock($product, 0);
-        InventoryService::ensureSufficientStock($product, -1);
+        app(InventoryService::class)->ensureSufficientStock($product, 0);
+        app(InventoryService::class)->ensureSufficientStock($product, -1);
 
         $this->assertTrue(true);
     }

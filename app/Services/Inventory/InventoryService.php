@@ -18,7 +18,7 @@ class InventoryService
      *
      * @throws ValidationException When insufficient stock is available
      */
-    public static function ensureSufficientStock(Product $product, int $qty): void
+    public function ensureSufficientStock(Product $product, int $qty): void
     {
         if ($qty <= 0) {
             return;
@@ -39,7 +39,7 @@ class InventoryService
      *
      * @param  Order  $order  The order that has been saved/updated
      */
-    public static function adjustForOrderSaved(Order $order): void
+    public function adjustForOrderSaved(Order $order): void
     {
         if ($order->isDirty('status')) {
             $oldStatus = $order->getOriginal('status');
@@ -49,7 +49,7 @@ class InventoryService
                             ($oldStatus ? OrderStatus::from($oldStatus) : null);
             $newStatus = $order->status;
 
-            static::handleStatusChange($order, $oldStatusEnum, $newStatus);
+            $this->handleStatusChange($order, $oldStatusEnum, $newStatus);
         }
     }
 
@@ -60,18 +60,18 @@ class InventoryService
      * @param  OrderStatus|null  $oldStatus  Previous status
      * @param  OrderStatus  $newStatus  New status
      */
-    protected static function handleStatusChange(Order $order, ?OrderStatus $oldStatus, OrderStatus $newStatus): void
+    protected function handleStatusChange(Order $order, ?OrderStatus $oldStatus, OrderStatus $newStatus): void
     {
         $wasConsumingStock = (bool) $oldStatus?->consumesStock();
 
         // Deduct stock when moving to Processing or Completed
         if ($newStatus->consumesStock() && ! $wasConsumingStock) {
-            static::deductStock($order);
+            $this->deductStock($order);
         }
 
         // Restore stock when moving to Cancelled from Processing or Completed
         if ($newStatus === OrderStatus::Cancelled && $wasConsumingStock) {
-            static::restoreStock($order);
+            $this->restoreStock($order);
         }
     }
 
@@ -80,9 +80,9 @@ class InventoryService
      *
      * @param  Order  $order  The order to deduct stock for
      */
-    protected static function deductStock(Order $order): void
+    protected function deductStock(Order $order): void
     {
-        static::applyItemQuantities($order, -1);
+        $this->applyItemQuantities($order, -1);
     }
 
     /**
@@ -90,9 +90,9 @@ class InventoryService
      *
      * @param  Order  $order  The order to restore stock for
      */
-    protected static function restoreStock(Order $order): void
+    protected function restoreStock(Order $order): void
     {
-        static::applyItemQuantities($order, 1);
+        $this->applyItemQuantities($order, 1);
     }
 
     /**
@@ -101,7 +101,7 @@ class InventoryService
      * @param  Order  $order  The order whose items are applied
      * @param  int  $direction  -1 to deduct stock, 1 to restore stock
      */
-    protected static function applyItemQuantities(Order $order, int $direction): void
+    protected function applyItemQuantities(Order $order, int $direction): void
     {
         $order->loadMissing('items.product');
 
@@ -123,7 +123,7 @@ class InventoryService
      * @param  array<string, mixed>  $newItems  New item data
      * @param  array<string, mixed>  $oldItems  Old item data
      */
-    public static function adjustForOrderItemChanges(Order $order, array $newItems, array $oldItems): void
+    public function adjustForOrderItemChanges(Order $order, array $newItems, array $oldItems): void
     {
         // Only adjust stock if order is in Processing or Completed status
         if (! $order->status?->consumesStock()) {

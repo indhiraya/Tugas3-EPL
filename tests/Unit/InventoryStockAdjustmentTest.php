@@ -73,7 +73,7 @@ class InventoryStockAdjustmentTest extends TestCase
             ['product_id' => $unchanged->id, 'qty' => 2],
         ];
 
-        InventoryService::adjustForOrderItemChanges($order, $newItems, $oldItems);
+        app(InventoryService::class)->adjustForOrderItemChanges($order, $newItems, $oldItems);
 
         $this->assertSame(47, $increased->fresh()->stock_quantity);
         $this->assertSame(54, $decreased->fresh()->stock_quantity);
@@ -85,7 +85,7 @@ class InventoryStockAdjustmentTest extends TestCase
         $product = Product::factory()->create(['stock_quantity' => 10]);
         $order = Order::factory()->create(['status' => OrderStatus::New]);
 
-        InventoryService::adjustForOrderItemChanges(
+        app(InventoryService::class)->adjustForOrderItemChanges(
             $order,
             [['product_id' => $product->id, 'qty' => 5]],
             [['product_id' => $product->id, 'qty' => 1]],
@@ -105,7 +105,7 @@ class InventoryStockAdjustmentTest extends TestCase
         DB::flushQueryLog();
         DB::enableQueryLog();
 
-        InventoryService::adjustForOrderItemChanges($order, $newItems, $oldItems);
+        app(InventoryService::class)->adjustForOrderItemChanges($order, $newItems, $oldItems);
 
         $productSelects = collect(DB::getQueryLog())
             ->filter(fn (array $query): bool => str_starts_with($query['query'], 'select') && str_contains($query['query'], '"products"'))

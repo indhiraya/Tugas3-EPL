@@ -46,7 +46,7 @@ class InventoryTrackingTest extends TestCase
 
         $this->expectException(ValidationException::class);
 
-        InventoryService::ensureSufficientStock($product, 3);
+        app(InventoryService::class)->ensureSufficientStock($product, 3);
     }
 
     /** AC-003: Given completed order qty 2, When order is cancelled, Then product stock increases by 2. */
@@ -123,7 +123,7 @@ class InventoryTrackingTest extends TestCase
             ],
         ];
 
-        InventoryService::adjustForOrderItemChanges($order, $newItems, $oldItems);
+        app(InventoryService::class)->adjustForOrderItemChanges($order, $newItems, $oldItems);
 
         // Stock should be reduced by additional 3 (9 - 3 = 6)
         $product->refresh();
