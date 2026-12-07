@@ -121,7 +121,7 @@ class PaymentSettlementService
      * @param  string|null  $reference  Raw reference
      * @return string|null Sanitized reference
      */
-    private function sanitizeReference(?string $reference): ?string
+    public function sanitizeReference(?string $reference): ?string
     {
         if ($reference === null) {
             return null;

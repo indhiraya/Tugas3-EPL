@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Services\Payments\PaymentSettlementService;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -30,7 +31,24 @@ class OrderPaymentsRepeater
             ->hidden(fn (?Order $record): bool => $record?->status === OrderStatus::New)
             ->label(__('resources/order.payments'))
             ->columnSpanFull()
-            ->columns(2);
+            ->columns(2)
+            ->mutateRelationshipDataBeforeCreateUsing(static::sanitizeReferenceInData(...))
+            ->mutateRelationshipDataBeforeSaveUsing(static::sanitizeReferenceInData(...));
+    }
+
+    /**
+     * Terapkan aturan sanitasi referensi yang sama dengan
+     * PaymentSettlementService::sanitizeReference() (masking nomor
+     * kartu/CVV) pada baris payments yang ditulis lewat Repeater ini.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected static function sanitizeReferenceInData(array $data): array
+    {
+        $data['reference'] = app(PaymentSettlementService::class)->sanitizeReference($data['reference'] ?? null);
+
+        return $data;
     }
 
     protected static function getMethodField(): Select

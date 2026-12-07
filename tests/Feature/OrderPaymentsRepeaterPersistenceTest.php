@@ -21,11 +21,14 @@ use Tests\TestCase;
  * Karakterisasi jalur tulis pembayaran lewat OrderPaymentsRepeater (Filament
  * Repeater::make('payments')->relationship(), app/Filament/Resources/Orders/
  * Components/OrderPaymentsRepeater.php:19-20). Jalur ini TIDAK memanggil
- * PaymentSettlementService::addPayment() sama sekali (diverifikasi Tahap 2-A,
- * lihat docs/REENGINEERING.md bagian A.3), sehingga:
- *  - sanitizeReference() (masking nomor kartu/CVV di PaymentSettlementService.php:124-135)
- *    TIDAK diterapkan — referensi tersimpan mentah;
- *  - tidak ada pengecekan isPaid()/getRemainingAmount() sebelum menyimpan.
+ * PaymentSettlementService::addPayment() secara langsung, tapi SEJAK batch
+ * 2-E ia memakai ulang aturan sanitizeReference() milik service yang sama
+ * (lewat mutateRelationshipDataBeforeCreateUsing/BeforeSaveUsing) —
+ * PERUBAHAN PERILAKU DISENGAJA, lihat docs/REENGINEERING.md. Yang masih
+ * TIDAK diterapkan: pengecekan isPaid()/getRemainingAmount()/batas nilai
+ * maksimum sebelum menyimpan (di luar cakupan 2-E). Validasi jumlah > 0
+ * sudah ada sejak sebelumnya lewat ->minValue(1)/->required() pada field
+ * amount (OrderPaymentsRepeater::getAmountField()), bukan baru di 2-E.
  * Tes ini memin perilaku SAAT INI (apa adanya), bukan menilai baik/buruknya.
  */
 class OrderPaymentsRepeaterPersistenceTest extends TestCase
@@ -98,14 +101,15 @@ class OrderPaymentsRepeaterPersistenceTest extends TestCase
         ]);
     }
 
-    public function test_saving_payments_repeater_stores_reference_raw_unlike_payment_settlement_service_sanitizer(): void
+    public function test_saving_payments_repeater_masks_reference_using_payment_settlement_service_sanitizer(): void
     {
         $order = $this->processingOrderWithItem();
 
-        // 16 digit ini sengaja meniru bentuk nomor kartu (PAN). Lewat
-        // PaymentSettlementService::sanitizeReference() (regex \d{13,19}),
-        // nilai ini akan diganti menjadi '****'. Repeater TIDAK memanggil
-        // sanitizer itu, jadi nilai mentah yang kita pin di sini.
+        // 16 digit ini sengaja meniru bentuk nomor kartu (PAN). Sejak
+        // batch 2-E, OrderPaymentsRepeater menerapkan
+        // PaymentSettlementService::sanitizeReference() (regex \d{13,19})
+        // lewat mutateRelationshipDataBeforeCreateUsing(), sehingga nilai
+        // ini HARUS tersimpan termasking, bukan mentah lagi.
         $rawReference = '4111111111111111';
 
         Livewire::test(EditOrder::class, ['record' => $order->getKey()])
@@ -124,7 +128,60 @@ class OrderPaymentsRepeaterPersistenceTest extends TestCase
 
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->id,
+            'reference' => '****',
+        ]);
+
+        $this->assertDatabaseMissing('payments', [
+            'order_id' => $order->id,
             'reference' => $rawReference,
         ]);
+    }
+
+    /**
+     * Mencerminkan aturan PaymentSettlementService::addPayment() yang
+     * menolak amount <= 0 -- di form ini diwujudkan lewat
+     * ->minValue(1)/->required() pada getAmountField() (ada sejak
+     * sebelum batch 2-E, bukan ditambahkan di sini).
+     */
+    public function test_saving_payments_repeater_rejects_zero_amount_with_a_clear_error(): void
+    {
+        $order = $this->processingOrderWithItem();
+
+        Livewire::test(EditOrder::class, ['record' => $order->getKey()])
+            ->fillForm([
+                'payments' => [
+                    [
+                        'method' => PaymentMethod::Cash->value,
+                        'amount' => 0,
+                        'status' => PaymentStatus::Successful->value,
+                        'reference' => null,
+                    ],
+                ],
+            ])
+            ->call('save')
+            ->assertHasFormErrors(['payments.0.amount' => 'min']);
+
+        $this->assertDatabaseMissing('payments', ['order_id' => $order->id]);
+    }
+
+    public function test_saving_payments_repeater_rejects_negative_amount_with_a_clear_error(): void
+    {
+        $order = $this->processingOrderWithItem();
+
+        Livewire::test(EditOrder::class, ['record' => $order->getKey()])
+            ->fillForm([
+                'payments' => [
+                    [
+                        'method' => PaymentMethod::Cash->value,
+                        'amount' => -50,
+                        'status' => PaymentStatus::Successful->value,
+                        'reference' => null,
+                    ],
+                ],
+            ])
+            ->call('save')
+            ->assertHasFormErrors(['payments.0.amount' => 'min']);
+
+        $this->assertDatabaseMissing('payments', ['order_id' => $order->id]);
     }
 }
