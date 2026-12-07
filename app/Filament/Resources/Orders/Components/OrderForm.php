@@ -20,8 +20,8 @@ class OrderForm
     public static function getSchema(): array
     {
         return [
-            static::getDetailsAndItemsColumn(),
-            static::getTimestampsAndTotalColumn(),
+            self::getDetailsAndItemsColumn(),
+            self::getTimestampsAndTotalColumn(),
         ];
     }
 
@@ -47,8 +47,8 @@ class OrderForm
     {
         return Section::make()
             ->schema([
-                static::getTimestampsSection(),
-                static::getTotalAndPaymentsSection(),
+                self::getTimestampsSection(),
+                self::getTotalAndPaymentsSection(),
             ])
             ->compact()
             ->columnSpan(['lg' => 1]);
