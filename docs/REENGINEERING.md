@@ -1,6 +1,6 @@
-# Reengineering cafe-pos — Tahap 1, 2-A, 2-B, 2-C, 2-D
+# Reengineering cafe-pos — Tahap 1, 2-A, 2-B, 2-C, 2-D, 2-E
 
-Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Tahap 2-C mengubah 6 dari 10 service (lihat C.2-C) dari static menjadi ber-instance (DI) — HANYA hapus `static`, ganti `static::`/`self::` ke `$this->`, dan ubah cara pemanggil me-resolve instance; tidak ada perubahan logika, nama method, visibilitas, parameter, atau nilai kembalian. Tahap 2-D (lihat C.2-D) mengubah `PaymentSettlementService` ke DI, memperbaiki eager-load N+1 di aksi cetak PDF, menghapus relasi warisan `Order::payment()`, dan memisahkan penyesuaian stok ke event `OrderStatusChanged` + listener. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace/gaya panggilan/arsitektur SAAT ditulis (Tahap 1/2-A, sebelum 2-B/2-C/2-D) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur dan gaya panggilan terkini ada di bagian C dan D.
+Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Tahap 2-C mengubah 6 dari 10 service (lihat C.2-C) dari static menjadi ber-instance (DI) — HANYA hapus `static`, ganti `static::`/`self::` ke `$this->`, dan ubah cara pemanggil me-resolve instance; tidak ada perubahan logika, nama method, visibilitas, parameter, atau nilai kembalian. Tahap 2-D (lihat C.2-D) mengubah `PaymentSettlementService` ke DI, memperbaiki eager-load N+1 di aksi cetak PDF, menghapus relasi warisan `Order::payment()`, dan memisahkan penyesuaian stok ke event `OrderStatusChanged` + listener. Tahap 2-E (lihat C.2-E) mengubah `OrderFormValidator` ke DI (service ber-DI terakhir, kecuali `NotificationBodyBuilder`/`FilamentConfigurationService` yang tetap static per keputusan B.5), menerapkan aturan sanitasi referensi `PaymentSettlementService` ke jalur tulis Repeater pembayaran (perubahan perilaku disengaja), mengevaluasi (tanpa mengerjakan) constraint unik `order_item`, dan memperbaiki 2 kategori PHPStan tanpa risiko perilaku. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace/gaya panggilan/arsitektur SAAT ditulis (Tahap 1/2-A, sebelum 2-B/2-C/2-D/2-E) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur dan gaya panggilan terkini ada di bagian C dan D.
 
 ## A. Reverse engineering
 
@@ -64,15 +64,15 @@ erDiagram
 
 ## B. Keputusan target arsitektur
 
-> Diputuskan pada Tahap 2-B, dicatat apa adanya (bukan hasil analisis ulang Claude — ini keputusan pengguna). Eksekusi menyusul di batch-batch berikutnya; belum ada satu pun dari (1)-(7) di bawah yang dieksekusi pada Tahap 2-B ini kecuali (v) yang SUDAH selesai (lihat C.2-B).
+> Diputuskan pada Tahap 2-B, dicatat apa adanya (bukan hasil analisis ulang Claude — ini keputusan pengguna). Status eksekusi diperbarui per batch.
 
-1. **Pembayaran**: jalur tulis akan memakai aturan `PaymentSettlementService` (sanitasi referensi + jumlah > 0). **Perubahan perilaku disengaja**: referensi pembayaran akan mulai termasking (lihat `tests/Feature/OrderPaymentsRepeaterPersistenceTest.php` yang memin perilaku SEBELUM perubahan ini — test itu harus diperbarui, bukan dihapus diam-diam, saat keputusan ini dieksekusi). Tanpa UI sisa/kembalian baru. Pembayaran melebihi tagihan tetap diizinkan (perilaku `getChangeAmount()` yang sudah ada dipertahankan).
-2. **`Order::payment()` (hasOne)**: eager-load di `app/Filament/Resources/Orders/Components/OrderTable.php:163` diperbaiki dari `'payment'` ke `'payments'` (menutup eager-load salah target yang dicatat di A.3). Relasi `payment()` itu sendiri dihapus dari `app/Models/Order.php` bila `tests/Feature/MultiPaymentTest.php:181` (`test_backward_compatibility_with_existing_single_payment`) terbukti hanya menguji kompatibilitas mundur, bukan jalur yang masih dibutuhkan.
-3. **`InventoryService::adjustForOrderItemChanges()`**: dipertahankan (tidak dihapus), didokumentasikan sebagai pengaman domain untuk skenario edit-item-saat-stok-terkonsumsi yang saat ini tidak tercapai lewat UI (`OrderItemsRepeater::itemsAreLocked`), bukan kode mati yang dibuang.
-4. **Constraint unik `order_item(order_id, product_id)`**: bersyarat (go/no-go belum final). Hanya dikerjakan setelah ditulis tes yang mencoba membuat dua baris produk sama pada satu pesanan lewat `CreateOrder` (lewat UI, bukan lewat `items()->create()` langsung) untuk memperjelas apakah bentuk repeater benar-benar mencegahnya secara struktural di semua kasus.
-5. **DI (dependency injection)**: `InventoryService`, `OrderCalculationService`, `PaymentSettlementService`, `StatsOverviewCalculator`, `OrderStatsCalculator`, `ChartDataService` akan diubah ke instance/constructor-injection. Tetap static: `NotificationBodyBuilder`, `FilamentConfigurationService`. `DateRangeService` menunggu pemeriksaan pemakaian waktu sekarang (apakah perlu `Carbon::now()`/jam sistem yang perlu di-mock) sebelum diputuskan. Tanpa binding eksplisit di `AppServiceProvider` bila auto-resolution container sudah cukup (kelas tanpa interface, constructor sederhana).
-6. **Perubahan stok**: `OrderObserver` tetap ada (tidak dihapus), tapi memicu event domain `OrderStatusChanged` (order, status lama, status baru) yang ditangani oleh listener. Listener **sinkron** — bukan karena isi `.env` (`QUEUE_CONNECTION`), tapi karena listener tersebut sengaja TIDAK mengimplementasikan `ShouldQueue`.
-7. **Di luar cakupan**: upgrade Filament 5.12 ditunda. `StatsOverviewCalculator.php:60` (`method.notFound` PHPStan) tetap berstatus false positive PHPStan yang sudah diverifikasi (A.3), bukan bug — tidak diperbaiki.
+1. **Pembayaran**: jalur tulis akan memakai aturan `PaymentSettlementService` (sanitasi referensi + jumlah > 0). **SELESAI pada Tahap 2-E** (lihat C.2-E): referensi disanitasi lewat `mutateRelationshipDataBeforeCreateUsing`/`BeforeSaveUsing` pada `OrderPaymentsRepeater`; jumlah > 0 DITEMUKAN sudah ada sejak sebelumnya lewat `->minValue(1)`. Tanpa UI sisa/kembalian baru. Pembayaran melebihi tagihan tetap diizinkan.
+2. **`Order::payment()` (hasOne)**: **SELESAI pada Tahap 2-D** — eager-load diperbaiki ke `'payments'`, relasi `payment()` dihapus dari `Order.php` setelah terbukti `tests/Feature/MultiPaymentTest.php` hanya menguji kompatibilitas mundur.
+3. **`InventoryService::adjustForOrderItemChanges()`**: dipertahankan (tidak dihapus) — keputusan tetap berlaku, tidak ada perubahan di Tahap 2-E.
+4. **Constraint unik `order_item(order_id, product_id)`**: **DIEVALUASI pada Tahap 2-E, hasil: TIDAK DIKERJAKAN** (lihat C.2-E). Karakterisasi lewat `CreateOrder` menunjukkan form SAAT INI MEMBOLEHKAN dua baris produk sama (tersimpan sebagai 2 baris `order_item` terpisah, tidak digabung, tidak ditolak validasi) — sesuai aturan keputusan ini sendiri ("bila form membolehkan, jangan membuat constraint"), migrasi TIDAK dibuat. Data lokal tetap 0 duplikat saat ini, tapi itu bukan jaminan ke depan karena form tidak mencegahnya secara aktif.
+5. **DI (dependency injection)**: `InventoryService`, `OrderCalculationService`, `PaymentSettlementService`, `StatsOverviewCalculator`, `OrderStatsCalculator`, `ChartDataService` — **SELESAI** (2-C dan 2-D). `OrderFormValidator` — **SELESAI pada Tahap 2-E**. Tetap static: `NotificationBodyBuilder`, `FilamentConfigurationService` (tidak ada rencana mengubah). `DateRangeService` — **SELESAI** (2-C, terbukti memakai `now()`).
+6. **Perubahan stok**: **SELESAI pada Tahap 2-D** — event `OrderStatusChanged` + listener sinkron `AdjustStockOnOrderStatusChange`.
+7. **Di luar cakupan**: upgrade Filament 5.12 ditunda. `StatsOverviewCalculator.php:60` (`method.notFound` PHPStan) tetap berstatus false positive yang sudah diverifikasi, bukan bug — tidak diperbaiki (dikonfirmasi ulang tetap tidak disentuh di Tahap 2-E, lihat D.5).
 
 ## C. Log langkah
 
@@ -128,6 +128,32 @@ erDiagram
 - PHPStan: 25 (sebelum 2-D) → 22 (sesudah commit 2) → tetap 22 di commit 3-6 (lihat D.5).
 - Bukti angka sebelum → sesudah: jumlah berkas `app/Services` tetap 10 (lihat D.3), method static `PaymentSettlementService.php` 7 → 0 (lihat D.1.f). Jumlah berkas `app/` 85 → 87 (+`app/Events/OrderStatusChanged.php`, +`app/Listeners/AdjustStockOnOrderStatusChange.php`).
 - Catatan perilaku/risiko: satu perubahan performa disengaja (eager-load N+1, commit 3) dan satu perubahan struktural pada tes warisan (assertion `$order->payment->id` dihapus, commit 4) — keduanya dicatat eksplisit di pesan commit masing-masing, bukan "diperbaiki diam-diam". Tidak ada perubahan perilaku stok/pembayaran yang disengaja lainnya.
+
+### C.2-E Batch 2-E: OrderFormValidator ber-DI, aturan pembayaran, evaluasi constraint, PHPStan
+
+- Commit 1 (`refactor:`) — `OrderFormValidator` ke DI (service ber-DI terakhir dari daftar B.5). Hapus `static` dari ke-7 method, `static::` → `$this->`. Pemanggil `OrderItemsRepeater::validateItemsRepeater()`/`validateInventoryAvailability()` (keduanya tetap `protected static`, dipanggil dari closure Filament `static function`) memakai `app(OrderFormValidator::class)` lewat variabel lokal — tidak ada `$this` yang masuk ke closure static, tidak ada properti public. Tes (memboot aplikasi) diganti `app(OrderFormValidator::class)->method()`.
+- Commit 2 (`feat:`, **PERUBAHAN PERILAKU DISENGAJA**) — jalur tulis pembayaran lewat `OrderPaymentsRepeater` memakai aturan `PaymentSettlementService`. Aturan yang dibaca dulu: `addPayment()` menolak `amount <= 0` dan `amount > PHP_INT_MAX/10000`; `sanitizeReference()` mengganti run 13-19 digit dengan `'****'` (pola PAN), run 3-4 digit berdiri sendiri dengan `'***'` (pola CVV), lalu potong ke 191 karakter. Diterapkan TERBATAS: (a) sanitasi referensi lewat `mutateRelationshipDataBeforeCreateUsing`/`BeforeSaveUsing` yang memanggil ulang `PaymentSettlementService::sanitizeReference()` (dibuka jadi `public`, satu-satunya perubahan pada service ini); (b) jumlah > 0 **DITEMUKAN SUDAH ADA** sejak sebelum batch ini lewat `->minValue(1)`/`->required()` pada `getAmountField()` — tidak ada kode baru untuk bagian ini, hanya tes karakterisasi. Tanpa UI sisa/kembalian baru, tanpa penolakan pembayaran melebihi tagihan, **TANPA migrasi data** (baris `payments` lama dengan referensi mentah TIDAK dimasking ulang). Tes ke-2 `OrderPaymentsRepeaterPersistenceTest` ("stores reference raw...") diubah DENGAN SENGAJA menjadi "masks reference..." (assertion kini `'****'`, bukan nilai mentah); tes ke-1 tidak diubah. Dua tes baru untuk jumlah 0 dan negatif lewat form (keduanya membuktikan validasi yang SUDAH ADA, bukan baru).
+- Commit 3 (`test:`) — karakterisasi dua baris repeater produk sama lewat `CreateOrder` (Livewire), mensimulasikan payload `data.items` yang memuat produk sama dua kali (jalur UI normal tidak bisa membuat ini karena repeater dibangun satu baris per produk dari katalog). **Hasil yang teramati**: TIDAK ADA validasi yang menolak, TIDAK ADA penggabungan — order tersimpan dengan DUA baris `order_item` terpisah untuk `product_id` yang sama (qty 2 dan 3, bukan digabung jadi qty 5). Kode tidak diubah.
+- Pemeriksaan data lokal (ulang, read-only via tinker): `SELECT order_id, product_id, COUNT(*) FROM order_item GROUP BY order_id, product_id HAVING COUNT(*) > 1` → **0 duplikat** dari 185 baris (naik dari 181 di Tahap 2-A karena tes-tes baru yang membuat order/item).
+- **Keputusan constraint unik** (berdasarkan commit 3 + pemeriksaan data di atas): form MEMBOLEHKAN dua baris produk sama → sesuai aturan keputusan B.4 sendiri, **constraint TIDAK dibuat**. Tidak ada migrasi. Opsi untuk masa depan (dicatat, tidak dikerjakan): (i) tambah validasi form (tolak produk duplikat di `OrderFormValidator`/`OrderItemsRepeater`) DULU, baru constraint DB sebagai pengaman lapis kedua — ini mengubah perilaku (pesanan dua-baris-produk-sama yang sebelumnya diterima akan mulai ditolak); atau (ii) biarkan form apa adanya dan terima bahwa DB tidak menjamin keunikan — status quo, tanpa perubahan perilaku.
+- Commit 4a (`refactor:`) — PHPStan `staticClassAccess.privateMethod`, 4 sisa di `OrderForm.php`: `static::` → `self::` pada 4 pemanggilan method private sesama kelas. Tanpa risiko (tidak ada subclass `OrderForm`). PHPStan 22 → 18.
+- Commit 4b (`refactor:`) — PHPStan `return.type` pada Builder generik, 6 error: anotasi PHPDoc inline `@var` yang menegaskan tipe generik yang benar (`OrderResource` x2, `ProductResource`, `UserResource`: `parent::...()` dari Filament Resource dasar mengembalikan `Builder<Model>` bukan `Builder<model spesifik>`; `OrderFormValidator::filterItemsWithQuantity()`: resolusi generik `Collection` yang berbeda secara internal meski tercetak identik; `StatsOverviewCalculator::buildPeriodQuery()`: union type yang ikut menyertakan `Customer` polos). TANPA mengubah query apa pun. PHPStan 18 → 12.
+- Commit 5 (`docs:`) — pembaruan dokumen ini.
+- Tes: 160 lulus (463 assertion) setelah commit 1-4b (tidak berubah lagi sejak commit 3, karena commit 4a/4b murni PHPStan tanpa tes baru).
+- PHPStan: 22 (sebelum 2-E) → 18 (commit 4a) → 12 (commit 4b).
+- Bukti angka sebelum → sesudah: method static `app/Services` **18 → 11** (hanya `OrderFormValidator` 7→0); `app/Filament` method static **169 → 170** (+1, method baru `OrderPaymentsRepeater::sanitizeReferenceInData()` dari commit 2 — bukan pengurangan dari service manapun). Jumlah berkas `app/` tetap **87** (tidak ada berkas baru/hilang di batch ini, hanya isi method).
+- Catatan perilaku/risiko: satu perubahan perilaku disengaja (commit 2, sanitasi referensi pembayaran). Tidak ada migrasi apa pun yang dijalankan (`php artisan migrate`/`migrate:fresh` TIDAK dipanggil sepanjang batch ini, sesuai instruksi).
+
+#### Tabel: Error PHPStan tersisa dan alasannya (12, setelah Tahap 2-E)
+
+| Kategori | Jumlah | Alasan tidak diperbaiki |
+|---|---|---|
+| `method.deprecated` | 5 | Terkait API Filament versi yang sedang ditahan (`lazy()`→`live(onBlur: true)`, `getRawItemState()`→`getItemStateSnapshot()`, `schema()`→`form()` pada `BaseFilter`) — memperbaikinya berarti mengikuti jalur migrasi Filament yang lebih luas, di luar cakupan batch PHPStan murni. |
+| `property.nonObject` | 4 | `OrderResource.php:142`, `ProductResource.php:104`, `OrderStatsCalculator.php:33,35` — menambah `?->` akan MENGUBAH PERILAKU pada kasus relasi benar-benar null (silent-null vs error saat ini), bukan perbaikan tipe murni. |
+| `argument.type` | 1 | `ListProducts.php:43` — perlu pemeriksaan lebih dalam ke pola pemanggilan `Table::query()`; berpotensi mengubah query, di luar cakupan "tanpa risiko perilaku runtime" batch ini. |
+| `nullsafe.neverNull` | 1 | `InventoryService.php:110` — PHPStan bilang `$order->status` tak pernah null sehingga `?->` tak perlu, TAPI ini belum dibuktikan benar untuk SEMUA kasus runtime (termasuk Order baru yang belum disimpan, di mana `status` punya default di migrasi tapi belum tentu di-hydrate di memori sebelum `save()` pertama) — tanpa pembuktian itu, dibiarkan apa adanya sesuai instruksi. |
+| `method.notFound` | 1 | `StatsOverviewCalculator.php:60` — false positive yang sudah diverifikasi Tahap 2-A (`notCancelled()` hanya dipanggil pada cabang `$table === TABLE_ORDERS`, terbukti lewat test yang lulus tanpa exception untuk cabang Customer). Tidak diperbaiki, TANPA `@phpstan-ignore`. |
+| **Total** | **12** | |
 
 ## D. Metrik "sebelum reengineering" (hanya angka hasil ukur, Tahap 2-A)
 
@@ -190,6 +216,24 @@ Koreksi: Tahap 1 tidak menyebutkan total angka ini secara eksplisit tervalidasi;
 
 `app/Filament` total method static: tetap **169**.
 
+#### D.1.g `app/Services` SETELAH Tahap 2-E (skrip D.1.c dijalankan ulang persis)
+
+| Berkas | Sebelum 2-E | Sesudah 2-E |
+|---|---|---|
+| `Inventory/InventoryService.php` | 0 | 0 |
+| `Orders/OrderCalculationService.php` | 0 | 0 |
+| `Orders/OrderFormValidator.php` | 7 | **0** (ber-DI) |
+| `Payments/PaymentSettlementService.php` | 0 | 0 |
+| `Reporting/ChartDataService.php` | 0 | 0 |
+| `Reporting/DateRangeService.php` | 0 | 0 |
+| `Reporting/OrderStatsCalculator.php` | 0 | 0 |
+| `Reporting/StatsOverviewCalculator.php` | 0 | 0 |
+| `Support/FilamentConfigurationService.php` | 1 | 1 (tetap static, keputusan B.5) |
+| `Support/NotificationBodyBuilder.php` | 3 | 3 (tetap static, keputusan B.5) |
+| **Total `app/Services`** | **18** | **11** |
+
+`app/Filament` total method static: **169 → 170** (+1, `OrderPaymentsRepeater::sanitizeReferenceInData()` baru dari commit 2 — method baru milik Filament sendiri, bukan pengurangan dari service manapun).
+
 #### D.1.c Skrip persis (untuk diulang di akhir proyek)
 
 ```bash
@@ -209,6 +253,8 @@ find app/Filament -name "*.php" -exec grep -E "^\s*(public|protected|private)?\s
 **146 lulus, 415 assertion** (`php artisan test`, dijalankan ulang pada commit `17c8a11`, sebelum penambahan tes Tahap 2-A).
 
 **Setelah Tahap 2-D**: **157 lulus, 442 assertion** (diverifikasi setelah commit 6 batch 2-D, sebelum commit docs ini). Riwayat per batch: 146 (17c8a11) → 148 (akhir 2-A) → 148 (akhir 2-B, murni pemindahan) → 149 (akhir 2-C) → 157 (akhir 2-D, sebelum docs).
+
+**Setelah Tahap 2-E**: **160 lulus, 463 assertion** (diverifikasi setelah commit 4b, sebelum docs ini). Riwayat lanjutan: 157 (akhir 2-D) → 159 (commit 2, +2 tes jumlah 0/negatif, net +2 karena tes ke-2 persistence diubah bukan ditambah) → 160 (commit 3, +1 tes karakterisasi duplikat produk) → 160 (commit 4a/4b, tidak ada tes baru).
 
 ### D.3 Jumlah berkas per lapisan (`find <folder> -name '*.php' | wc -l`, total 85, cocok dengan Tahap 1)
 
@@ -260,6 +306,8 @@ Catatan setelah 2-B: baris pertama (`app/Services`) kini menghitung rekursif ke 
 
 Catatan setelah 2-D: total `app/` **85 → 87** (skrip di atas dijalankan ulang persis). Dua baris baru perlu ditambahkan ke daftar folder (tidak ada di baseline Tahap 1 karena foldernya belum ada): `find app/Events -name '*.php' | wc -l` = 1 (`OrderStatusChanged.php`), `find app/Listeners -name '*.php' | wc -l` = 1 (`AdjustStockOnOrderStatusChange.php`). Semua baris lain tidak berubah.
 
+Catatan setelah 2-E: total `app/` tetap **87** (tidak ada berkas kelas baru/hilang; batch ini hanya mengubah isi method dan menambah 2 method baru di berkas yang sudah ada — `sanitizeReferenceInData()` di `OrderPaymentsRepeater.php`).
+
 #### D.3.d Struktur `app/Services` setelah batch 2-B (untuk referensi, bukan baseline "sebelum")
 
 ```
@@ -290,6 +338,8 @@ Hasil: **0 baris duplikat** dari total **181 baris** di tabel `order_item` (data
 **Setelah Tahap 2-C**: tetap **25 error** (`vendor/bin/phpstan analyse -c phpstan.neon --no-progress`, dijalankan ulang setelah commit terakhir konversi DI). Tidak berkurang karena 7 dari 7 error `staticClassAccess.privateMethod` berasal dari `OrderForm.php` (4, bukan service) dan `PaymentSettlementService.php` (3, service yang SENGAJA tidak disentuh batch ini) — bukan dari salah satu dari 6 service yang dikonversi. Tidak bertambah karena konversi static→instance tidak memperkenalkan tipe baru yang tidak dikenal PHPStan (constructor injection dan `app(Kelas::class)` keduanya type-safe).
 
 **Setelah Tahap 2-D**: **22 error** (turun dari 25). Turun pada commit 2 (PaymentSettlementService ke DI): 3 error `staticClassAccess.privateMethod` milik `PaymentSettlementService.php` hilang alami lewat `$this->`. Tetap 22 di commit 3 (fix eager-load), 4 (hapus `Order::payment()`), dan 6 (event stok) — diverifikasi tiap commit, tidak ada error baru. Sisa 22 = 4 `staticClassAccess.privateMethod` (`OrderForm.php`, di luar cakupan 2-D) + 18 lainnya (kategori sama seperti Tahap 1, lihat tabel kategori di laporan Tahap 1).
+
+**Setelah Tahap 2-E**: **12 error** (turun dari 22). Tetap 22 di commit 1-3 (OrderFormValidator DI, aturan pembayaran, karakterisasi duplikat — tidak menyentuh kategori PHPStan apa pun). Turun ke 18 di commit 4a (`staticClassAccess.privateMethod` di `OrderForm.php`, -4). Turun ke 12 di commit 4b (`return.type` pada Builder generik, -6). Rincian 12 sisa: lihat tabel "Error PHPStan tersisa dan alasannya" di C.2-E.
 
 ### D.6 Lizard / PhpMetrics / jscpd
 
