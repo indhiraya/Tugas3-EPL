@@ -50,7 +50,7 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Failed->value,
         ]);
 
-        $paidAmount = PaymentSettlementService::getPaidAmount($order);
+        $paidAmount = app(PaymentSettlementService::class)->getPaidAmount($order);
 
         $this->assertEquals(8000, $paidAmount); // Only successful payments: 5000 + 3000 = 8000 cents
     }
@@ -65,7 +65,7 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
     }
 
     public function test_is_paid_returns_true_when_overpaid(): void
@@ -78,7 +78,7 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
     }
 
     public function test_is_paid_returns_false_when_underpaid(): void
@@ -91,7 +91,7 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $this->assertFalse(PaymentSettlementService::isPaid($order));
+        $this->assertFalse(app(PaymentSettlementService::class)->isPaid($order));
     }
 
     public function test_add_payment_creates_payment_successfully(): void
@@ -106,7 +106,7 @@ class PaymentSettlementServiceTest extends TestCase
             meta: ['notes' => 'test payment']
         );
 
-        $payment = PaymentSettlementService::addPayment($order, $paymentData);
+        $payment = app(PaymentSettlementService::class)->addPayment($order, $paymentData);
 
         $this->assertInstanceOf(Payment::class, $payment);
         $this->assertEquals($order->id, $payment->order_id);
@@ -129,7 +129,7 @@ class PaymentSettlementServiceTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Payment amount must be greater than zero.');
 
-        PaymentSettlementService::addPayment($order, $paymentData);
+        app(PaymentSettlementService::class)->addPayment($order, $paymentData);
     }
 
     public function test_add_payment_throws_exception_for_zero_amount(): void
@@ -144,7 +144,7 @@ class PaymentSettlementServiceTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Payment amount must be greater than zero.');
 
-        PaymentSettlementService::addPayment($order, $paymentData);
+        app(PaymentSettlementService::class)->addPayment($order, $paymentData);
     }
 
     public function test_get_remaining_amount_calculates_correctly(): void
@@ -157,7 +157,7 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $remaining = PaymentSettlementService::getRemainingAmount($order);
+        $remaining = app(PaymentSettlementService::class)->getRemainingAmount($order);
 
         $this->assertEquals(4000, $remaining); // 10000 - 6000 = 4000 cents
     }
@@ -172,7 +172,7 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $remaining = PaymentSettlementService::getRemainingAmount($order);
+        $remaining = app(PaymentSettlementService::class)->getRemainingAmount($order);
 
         $this->assertEquals(0, $remaining);
     }
@@ -187,7 +187,7 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $change = PaymentSettlementService::getChangeAmount($order);
+        $change = app(PaymentSettlementService::class)->getChangeAmount($order);
 
         $this->assertEquals(2000, $change); // 12000 - 10000 = 2000 cents
     }
@@ -202,7 +202,7 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $change = PaymentSettlementService::getChangeAmount($order);
+        $change = app(PaymentSettlementService::class)->getChangeAmount($order);
 
         $this->assertEquals(0, $change);
     }
@@ -226,8 +226,8 @@ class PaymentSettlementServiceTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(75000, PaymentSettlementService::getPaidAmount($order));
-        $this->assertEquals(0, PaymentSettlementService::getRemainingAmount($order));
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(75000, app(PaymentSettlementService::class)->getPaidAmount($order));
+        $this->assertEquals(0, app(PaymentSettlementService::class)->getRemainingAmount($order));
     }
 }

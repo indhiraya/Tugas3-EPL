@@ -34,13 +34,13 @@ class MultiPaymentTest extends TestCase
         $order = $this->createOrderWithTotalPrice(100.00);
 
         // Add cash payment
-        $cashPayment = PaymentSettlementService::addPayment($order, new PaymentData(
+        $cashPayment = app(PaymentSettlementService::class)->addPayment($order, new PaymentData(
             method: PaymentMethod::Cash,
             amount: 6000, // 60.00
         ));
 
         // Add card payment
-        $cardPayment = PaymentSettlementService::addPayment($order, new PaymentData(
+        $cardPayment = app(PaymentSettlementService::class)->addPayment($order, new PaymentData(
             method: PaymentMethod::Card,
             amount: 4000, // 40.00
             reference: 'TXN123'
@@ -49,8 +49,8 @@ class MultiPaymentTest extends TestCase
         $order->refresh();
 
         $this->assertCount(2, $order->payments);
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(10000, PaymentSettlementService::getPaidAmount($order)); // 100.00 in cents
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(10000, app(PaymentSettlementService::class)->getPaidAmount($order)); // 100.00 in cents
     }
 
     public function test_acceptance_criteria_001_order_with_two_payments_is_paid(): void
@@ -72,9 +72,9 @@ class MultiPaymentTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(75000, PaymentSettlementService::getPaidAmount($order));
-        $this->assertEquals(0, PaymentSettlementService::getRemainingAmount($order));
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(75000, app(PaymentSettlementService::class)->getPaidAmount($order));
+        $this->assertEquals(0, app(PaymentSettlementService::class)->getRemainingAmount($order));
     }
 
     public function test_acceptance_criteria_002_cash_overpayment_shows_change(): void
@@ -89,9 +89,9 @@ class MultiPaymentTest extends TestCase
             'status' => PaymentStatus::Successful->value,
         ]);
 
-        $changeAmount = PaymentSettlementService::getChangeAmount($order);
+        $changeAmount = app(PaymentSettlementService::class)->getChangeAmount($order);
         $this->assertEquals(2500, $changeAmount); // 25.00 in cents change
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
     }
 
     public function test_acceptance_criteria_004_deleting_payment_updates_paid_status(): void
@@ -114,15 +114,15 @@ class MultiPaymentTest extends TestCase
         ]);
 
         // Initially paid
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
 
         // Delete one payment
         $payment2->delete();
 
         // Now underpaid
-        $this->assertFalse(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(6000, PaymentSettlementService::getPaidAmount($order)); // Only 60.00 left
-        $this->assertEquals(4000, PaymentSettlementService::getRemainingAmount($order)); // 40.00 remaining
+        $this->assertFalse(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(6000, app(PaymentSettlementService::class)->getPaidAmount($order)); // Only 60.00 left
+        $this->assertEquals(4000, app(PaymentSettlementService::class)->getRemainingAmount($order)); // 40.00 remaining
     }
 
     public function test_acceptance_criteria_005_validation_prevents_negative_amounts(): void
@@ -132,7 +132,7 @@ class MultiPaymentTest extends TestCase
 
         $this->expectException(ValidationException::class);
 
-        PaymentSettlementService::addPayment($order, new PaymentData(
+        app(PaymentSettlementService::class)->addPayment($order, new PaymentData(
             method: PaymentMethod::Cash,
             amount: -1000 // Negative amount
         ));
@@ -161,9 +161,9 @@ class MultiPaymentTest extends TestCase
         ]);
 
         // Only successful payment should count
-        $this->assertFalse(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(5000, PaymentSettlementService::getPaidAmount($order)); // Only 50.00
-        $this->assertEquals(5000, PaymentSettlementService::getRemainingAmount($order)); // 50.00 remaining
+        $this->assertFalse(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(5000, app(PaymentSettlementService::class)->getPaidAmount($order)); // Only 50.00
+        $this->assertEquals(5000, app(PaymentSettlementService::class)->getRemainingAmount($order)); // 50.00 remaining
     }
 
     public function test_backward_compatibility_with_existing_single_payment(): void
@@ -185,9 +185,9 @@ class MultiPaymentTest extends TestCase
         $this->assertEquals($payment->id, $order->payments->first()->id);
 
         // Settlement service should work correctly
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(10000, PaymentSettlementService::getPaidAmount($order)); // 100.00 in cents
-        $this->assertEquals(0, PaymentSettlementService::getRemainingAmount($order));
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(10000, app(PaymentSettlementService::class)->getPaidAmount($order)); // 100.00 in cents
+        $this->assertEquals(0, app(PaymentSettlementService::class)->getRemainingAmount($order));
     }
 
     public function test_invoice_template_renders_with_multiple_payments(): void

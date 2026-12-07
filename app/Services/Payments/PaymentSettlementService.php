@@ -16,7 +16,7 @@ class PaymentSettlementService
      * @param  Order  $order  The order to check
      * @return int Total paid amount in cents
      */
-    public static function getPaidAmount(Order $order): int
+    public function getPaidAmount(Order $order): int
     {
         // Query sum() returns raw DB values (already in cents)
         $sum = $order->payments()
@@ -32,10 +32,10 @@ class PaymentSettlementService
      * @param  Order  $order  The order to check
      * @return bool True if order is paid in full
      */
-    public static function isPaid(Order $order): bool
+    public function isPaid(Order $order): bool
     {
-        $paidAmount = static::getPaidAmount($order); // In cents
-        $totalPrice = static::toCents($order);
+        $paidAmount = $this->getPaidAmount($order); // In cents
+        $totalPrice = $this->toCents($order);
 
         return $paidAmount >= $totalPrice;
     }
@@ -49,7 +49,7 @@ class PaymentSettlementService
      *
      * @throws ValidationException If validation fails
      */
-    public static function addPayment(Order $order, PaymentData $paymentData): Payment
+    public function addPayment(Order $order, PaymentData $paymentData): Payment
     {
         // Validate payment amount
         if ($paymentData->amount <= 0) {
@@ -66,7 +66,7 @@ class PaymentSettlementService
         }
 
         // Sanitize reference if provided
-        $reference = self::sanitizeReference($paymentData->reference);
+        $reference = $this->sanitizeReference($paymentData->reference);
 
         // Create payment data array with sanitized reference
         $paymentArray = $paymentData->toArray();
@@ -82,10 +82,10 @@ class PaymentSettlementService
      * @param  Order  $order  The order to check
      * @return int Remaining amount in cents (0 if overpaid)
      */
-    public static function getRemainingAmount(Order $order): int
+    public function getRemainingAmount(Order $order): int
     {
-        $totalPrice = static::toCents($order);
-        $paidAmount = static::getPaidAmount($order); // Already in cents
+        $totalPrice = $this->toCents($order);
+        $paidAmount = $this->getPaidAmount($order); // Already in cents
 
         return max(0, $totalPrice - $paidAmount);
     }
@@ -96,10 +96,10 @@ class PaymentSettlementService
      * @param  Order  $order  The order to check
      * @return int Change amount in cents (0 if not overpaid)
      */
-    public static function getChangeAmount(Order $order): int
+    public function getChangeAmount(Order $order): int
     {
-        $totalPrice = static::toCents($order);
-        $paidAmount = static::getPaidAmount($order); // Already in cents
+        $totalPrice = $this->toCents($order);
+        $paidAmount = $this->getPaidAmount($order); // Already in cents
 
         return max(0, $paidAmount - $totalPrice);
     }
@@ -110,7 +110,7 @@ class PaymentSettlementService
      * @param  Order  $order  The order whose total price is converted
      * @return int Total price in cents
      */
-    private static function toCents(Order $order): int
+    private function toCents(Order $order): int
     {
         return (int) round($order->total_price * 100);
     }
@@ -121,7 +121,7 @@ class PaymentSettlementService
      * @param  string|null  $reference  Raw reference
      * @return string|null Sanitized reference
      */
-    private static function sanitizeReference(?string $reference): ?string
+    private function sanitizeReference(?string $reference): ?string
     {
         if ($reference === null) {
             return null;

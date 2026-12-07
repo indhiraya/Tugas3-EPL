@@ -56,9 +56,9 @@ class AcceptanceCriteriaTest extends TestCase
         ]);
 
         // Verify order is recognized as paid
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(75000, PaymentSettlementService::getPaidAmount($order)); // 750.00 in cents
-        $this->assertEquals(0, PaymentSettlementService::getRemainingAmount($order));
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(75000, app(PaymentSettlementService::class)->getPaidAmount($order)); // 750.00 in cents
+        $this->assertEquals(0, app(PaymentSettlementService::class)->getRemainingAmount($order));
     }
 
     /**
@@ -79,7 +79,7 @@ class AcceptanceCriteriaTest extends TestCase
         ]);
 
         // Verify change amount calculation
-        $changeAmount = PaymentSettlementService::getChangeAmount($order);
+        $changeAmount = app(PaymentSettlementService::class)->getChangeAmount($order);
         $this->assertEquals(2500, $changeAmount); // 25.00 change in cents
 
         // Verify invoice displays change
@@ -155,16 +155,16 @@ class AcceptanceCriteriaTest extends TestCase
         ]);
 
         // Initially paid in full
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(10000, PaymentSettlementService::getPaidAmount($order)); // 100.00 in cents
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(10000, app(PaymentSettlementService::class)->getPaidAmount($order)); // 100.00 in cents
 
         // Delete one payment
         $payment2->delete();
 
         // Now underpaid
-        $this->assertFalse(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(7000, PaymentSettlementService::getPaidAmount($order)); // 70.00 in cents
-        $this->assertEquals(3000, PaymentSettlementService::getRemainingAmount($order)); // 30.00 remaining
+        $this->assertFalse(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(7000, app(PaymentSettlementService::class)->getPaidAmount($order)); // 70.00 in cents
+        $this->assertEquals(3000, app(PaymentSettlementService::class)->getRemainingAmount($order)); // 30.00 remaining
     }
 
     /**
@@ -178,7 +178,7 @@ class AcceptanceCriteriaTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Payment amount must be greater than zero.');
 
-        PaymentSettlementService::addPayment($order, new PaymentData(
+        app(PaymentSettlementService::class)->addPayment($order, new PaymentData(
             method: PaymentMethod::Cash,
             amount: -1000 // Negative amount in cents
         ));
@@ -192,7 +192,7 @@ class AcceptanceCriteriaTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Payment amount must be greater than zero.');
 
-        PaymentSettlementService::addPayment($order, new PaymentData(
+        app(PaymentSettlementService::class)->addPayment($order, new PaymentData(
             method: PaymentMethod::Cash,
             amount: 0 // Zero amount
         ));
@@ -211,7 +211,7 @@ class AcceptanceCriteriaTest extends TestCase
         ];
 
         foreach ($methods as $methodData) {
-            PaymentSettlementService::addPayment($order, new PaymentData(
+            app(PaymentSettlementService::class)->addPayment($order, new PaymentData(
                 method: $methodData['method'],
                 amount: (int) ($methodData['amount'] * 100), // Convert to cents
                 reference: "REF-{$methodData['method']->value}"
@@ -220,8 +220,8 @@ class AcceptanceCriteriaTest extends TestCase
 
         // Verify all payments were created correctly
         $this->assertCount(4, $order->fresh()->payments);
-        $this->assertTrue(PaymentSettlementService::isPaid($order));
-        $this->assertEquals(20000, PaymentSettlementService::getPaidAmount($order)); // 200.00 in cents
+        $this->assertTrue(app(PaymentSettlementService::class)->isPaid($order));
+        $this->assertEquals(20000, app(PaymentSettlementService::class)->getPaidAmount($order)); // 200.00 in cents
 
         // Verify each payment method is present
         $paymentMethods = $order->fresh()->payments->pluck('method')->toArray();
@@ -236,7 +236,7 @@ class AcceptanceCriteriaTest extends TestCase
         $order = $this->createOrderWithTotalPrice(100.00);
 
         // Test that PAN-like numbers are sanitized
-        $payment = PaymentSettlementService::addPayment($order, new PaymentData(
+        $payment = app(PaymentSettlementService::class)->addPayment($order, new PaymentData(
             method: PaymentMethod::Card,
             amount: 10000, // 100.00 in cents
             reference: '4111111111111111 CVV:123' // Fake card number and CVV
