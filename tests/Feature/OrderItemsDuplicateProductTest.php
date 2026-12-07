@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Filament\Resources\Orders\Pages\CreateOrder;
 use App\Models\Category;
 use App\Models\Customer;
-use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -15,18 +14,17 @@ use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /**
- * Karakterisasi (bukan perbaikan) perilaku SAAT INI bila repeater item
- * pesanan diisi dua baris untuk PRODUK YANG SAMA. Jalur UI normal
- * (OrderItemsRepeater::formatItemsState()/buildProductQuery()) membangun
- * repeater satu baris per produk dari katalog -- duplikat secara struktural
- * tidak bisa terjadi lewat interaksi form biasa. Tes ini mensimulasikan
- * data array dua baris produk sama secara langsung (mis. klien yang
- * memanipulasi payload).
+ * SEJAK batch 2-G, aturan bisnis berubah DENGAN SENGAJA: satu produk hanya
+ * boleh muncul sekali per pesanan (lihat app/Filament/Resources/Orders/
+ * Components/OrderItemsRepeater.php::getProductIdField(), ->distinct()).
+ * Jalur UI normal tidak bisa membuat dua baris produk sama (repeater
+ * dibangun satu baris per produk dari katalog), jadi tes ini tetap
+ * mensimulasikan data array dua baris produk sama secara langsung.
  *
- * Hasil yang teramati (dipin apa adanya): TIDAK ADA validasi yang menolak,
- * TIDAK ADA penggabungan -- order tersimpan dengan DUA baris order_item
- * terpisah untuk product_id yang sama, masing-masing qty sesuai yang
- * dikirim (2 dan 3), bukan digabung jadi satu baris qty 5.
+ * Perilaku SEBELUM batch 2-G (commit 0ebd3dc): order tersimpan dengan dua
+ * baris order_item (qty 2 dan 3). Perilaku SEKARANG: validasi menolak
+ * (pesan "Each product can only appear once in an order."), order tidak
+ * tersimpan.
  */
 class OrderItemsDuplicateProductTest extends TestCase
 {
@@ -49,7 +47,7 @@ class OrderItemsDuplicateProductTest extends TestCase
         $this->actingAs($user);
     }
 
-    public function test_submitting_two_repeater_rows_for_the_same_product_via_create_order(): void
+    public function test_submitting_two_repeater_rows_for_the_same_product_via_create_order_is_rejected(): void
     {
         $category = Category::factory()->create(['is_visible' => true]);
         $product = Product::factory()->create([
@@ -86,14 +84,8 @@ class OrderItemsDuplicateProductTest extends TestCase
 
         $page->set('data.items', $items);
 
-        $page->call('create')->assertHasNoFormErrors();
+        $page->call('create')->assertHasFormErrors(['items.' . $targetKey . '.product_id']);
 
-        $order = Order::query()->where('notes', 'duplicate-product-characterization')->firstOrFail();
-
-        $rows = $order->items()->where('product_id', $product->id)->orderBy('qty')->get();
-
-        $this->assertCount(2, $rows);
-        $this->assertSame(2, $rows[0]->qty);
-        $this->assertSame(3, $rows[1]->qty);
+        $this->assertDatabaseMissing('orders', ['notes' => 'duplicate-product-characterization']);
     }
 }

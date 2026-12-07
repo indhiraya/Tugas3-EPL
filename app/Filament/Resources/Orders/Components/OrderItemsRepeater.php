@@ -136,7 +136,11 @@ class OrderItemsRepeater
 
     protected static function getProductIdField(): Hidden
     {
-        return Hidden::make('product_id');
+        return Hidden::make('product_id')
+            ->distinct()
+            ->validationMessages([
+                'distinct' => __('resources/order.validation.duplicate_product'),
+            ]);
     }
 
     protected static function getProductNameField(): TextInput
