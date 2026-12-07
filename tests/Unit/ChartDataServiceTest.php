@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
-use App\Services\ChartDataService;
+use App\Services\Reporting\ChartDataService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;

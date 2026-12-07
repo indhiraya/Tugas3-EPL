@@ -2,7 +2,7 @@
 
 namespace App\Filament\Widgets;
 
-use App\Services\ChartDataService;
+use App\Services\Reporting\ChartDataService;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Contracts\Support\Htmlable;
 

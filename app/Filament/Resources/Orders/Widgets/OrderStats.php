@@ -4,7 +4,7 @@ namespace App\Filament\Resources\Orders\Widgets;
 
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Pages\ListOrders;
-use App\Services\OrderStatsCalculator;
+use App\Services\Reporting\OrderStatsCalculator;
 use Filament\Widgets\Concerns\InteractsWithPageTable;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;

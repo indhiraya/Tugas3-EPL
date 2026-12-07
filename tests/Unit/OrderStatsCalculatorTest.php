@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
-use App\Services\OrderStatsCalculator;
+use App\Services\Reporting\OrderStatsCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

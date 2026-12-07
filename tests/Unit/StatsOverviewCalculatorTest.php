@@ -6,7 +6,7 @@ use App\Helpers\DateRange;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
-use App\Services\StatsOverviewCalculator;
+use App\Services\Reporting\StatsOverviewCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;

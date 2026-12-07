@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\DateRangeService;
+use App\Services\Reporting\DateRangeService;
 use Carbon\Carbon;
 
 if (function_exists('getCarbonInstancesFromDateString') === false) {

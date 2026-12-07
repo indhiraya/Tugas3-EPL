@@ -5,7 +5,7 @@ namespace App\Filament\Widgets;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Helpers\DateRange;
 use App\Models\Customer;
-use App\Services\StatsOverviewCalculator;
+use App\Services\Reporting\StatsOverviewCalculator;
 use Carbon\Carbon;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
