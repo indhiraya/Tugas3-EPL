@@ -100,7 +100,7 @@ class OrderTable
     protected static function getCreatedAtFilter(): Filter
     {
         return Filter::make('created_at')
-            ->schema([
+            ->form([
                 DatePicker::make('created_from')
                     ->label(__('resources/order.filters.created_from'))
                     ->placeholder(fn ($state): string => 'Dec 18, ' . now()->subYear()->format('Y')),

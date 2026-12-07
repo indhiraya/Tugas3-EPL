@@ -66,7 +66,7 @@ class CategoryResource extends Resource implements HasShieldPermissions
                                     ->required()
                                     ->maxLength(255)
                                     ->autofocus(fn (string $operation): bool => $operation === 'create')
-                                    ->lazy()
+                                    ->live(onBlur: true)
                                     ->afterStateUpdated(static::getSlugUpdateCallback()),
 
                                 TextInput::make('slug')

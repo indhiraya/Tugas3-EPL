@@ -159,7 +159,7 @@ class OrderItemsRepeater
             ->minValue(0)
             ->maxValue(static::MAX_QUANTITY)
             ->default(0)
-            ->lazy()
+            ->live(onBlur: true)
             ->prefixAction(
                 Action::make('decrement')
                     ->iconButton()
@@ -223,7 +223,7 @@ class OrderItemsRepeater
                 ->icon('heroicon-m-arrow-top-right-on-square')
                 ->color('info')
                 ->url(function (array $arguments, Repeater $component): ?string {
-                    $itemData = $component->getRawItemState($arguments['item']);
+                    $itemData = $component->getItemStateSnapshot($arguments['item']);
                     $productId = $itemData['product_id'] ?? null;
 
                     if ($productId === null) {
