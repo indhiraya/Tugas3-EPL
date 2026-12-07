@@ -289,7 +289,15 @@ app/
 │   ├── Widgets/        # Dashboard widgets
 │   └── Pages/          # Custom pages (Dashboard, Welcome, HealthCheckResults)
 ├── Livewire/           # Interactive components (public product list, reports tables)
-├── Services/           # Business logic (InventoryService, StatsOverviewCalculator, …)
+├── Services/           # Business logic, grouped by area, injected via the container
+│   ├── Orders/         # OrderCalculationService, OrderFormValidator
+│   ├── Inventory/      # InventoryService
+│   ├── Payments/       # PaymentSettlementService
+│   ├── Reporting/      # ChartDataService, DateRangeService, OrderStatsCalculator, StatsOverviewCalculator
+│   └── Support/        # FilamentConfigurationService, NotificationBodyBuilder (static)
+├── Events/             # OrderStatusChanged
+├── Listeners/          # AdjustStockOnOrderStatusChange (adjusts stock on status change)
+├── Observers/          # OrderObserver (recalculates totals, dispatches OrderStatusChanged)
 ├── Models/             # Eloquent models
 ├── Enums/              # OrderStatus, PaymentMethod, PaymentStatus
 └── Helpers/            # Utility functions
@@ -661,7 +669,15 @@ app/
 │   ├── Widgets/        # Widget dasbor
 │   └── Pages/          # Halaman kustom (Dashboard, Welcome, HealthCheckResults)
 ├── Livewire/           # Komponen interaktif (daftar produk publik, tabel laporan)
-├── Services/           # Logika bisnis (InventoryService, StatsOverviewCalculator, …)
+├── Services/           # Logika bisnis, dikelompokkan per area, disuntik lewat container
+│   ├── Orders/         # OrderCalculationService, OrderFormValidator
+│   ├── Inventory/      # InventoryService
+│   ├── Payments/       # PaymentSettlementService
+│   ├── Reporting/      # ChartDataService, DateRangeService, OrderStatsCalculator, StatsOverviewCalculator
+│   └── Support/        # FilamentConfigurationService, NotificationBodyBuilder (tetap static)
+├── Events/             # OrderStatusChanged
+├── Listeners/          # AdjustStockOnOrderStatusChange (menyesuaikan stok saat status berubah)
+├── Observers/          # OrderObserver (hitung ulang total, memicu OrderStatusChanged)
 ├── Models/             # Model Eloquent
 ├── Enums/              # OrderStatus, PaymentMethod, PaymentStatus
 └── Helpers/            # Fungsi utilitas
