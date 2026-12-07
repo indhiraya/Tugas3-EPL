@@ -160,7 +160,7 @@ class OrderTable
             ->color('success')
             ->icon('heroicon-o-arrow-down-tray')
             ->action(function (Order $record) {
-                $record = $record->load('customer', 'items.product', 'payment');
+                $record = $record->load('customer', 'items.product', 'payments');
                 // Sanitize the order number to prevent issues with special characters in filename
                 $safeNumber = preg_replace('/[^A-Za-z0-9\-]/', '', $record->number);
                 $filename = 'INVOICE-' . $safeNumber . '-' . $record->created_at?->format('d-m-Y') . '.pdf';
