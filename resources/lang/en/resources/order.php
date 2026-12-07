@@ -57,6 +57,14 @@ return [
         'created_until' => 'Order until',
     ],
 
+    // Total range group labels
+    'total_range' => [
+        'under_100k' => 'Under Rp100,000',
+        'between_100k_and_500k' => 'Rp100,000 - Rp499,999',
+        'between_500k_and_1m' => 'Rp500,000 - Rp999,999',
+        'over_1m' => 'Rp1,000,000 and above',
+    ],
+
     'notifications' => [
         'new' => [
             'title' => 'New order',

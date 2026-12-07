@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Orders\Components;
 
 use App\Enums\OrderStatus;
+use App\Enums\OrderTotalRange;
 use App\Models\Order;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -193,6 +194,48 @@ class OrderTable
                 ->date()
                 ->titlePrefixedWithLabel(false)
                 ->collapsible(),
+            static::getTotalPriceRangeGroup(),
         ];
+    }
+
+    protected static function getTotalPriceRangeGroup(): Group
+    {
+        return Group::make('total_price')
+            ->label(__('resources/order.total'))
+            ->titlePrefixedWithLabel(false)
+            ->getKeyFromRecordUsing(
+                fn (Order $record): string => OrderTotalRange::fromAmount((float) $record->total_price)->value
+            )
+            ->getTitleFromRecordUsing(
+                fn (Order $record): string => OrderTotalRange::fromAmount((float) $record->total_price)->label()
+            )
+            // Default sort by total_price asc/desc already buckets records
+            // into contiguous ranges; kept explicit so the group's order
+            // intentionally follows the table's chosen sort direction.
+            ->orderQueryUsing(
+                fn (Builder $query, string $direction): Builder => $query->orderBy('total_price', $direction)
+            )
+            ->scopeQueryByKeyUsing(function (Builder $query, ?string $key): Builder {
+                $range = OrderTotalRange::tryFrom((string) $key);
+
+                if ($range === null) {
+                    return $query;
+                }
+
+                // total_price is stored in cents (MoneyCast); the Eloquent
+                // accessor divides by 100, so the raw column needs the
+                // rupiah bounds multiplied back by 100 for this SQL-level
+                // comparison.
+                return $query
+                    ->when(
+                        $range->lowerBound() !== null,
+                        fn (Builder $query): Builder => $query->where('total_price', '>=', $range->lowerBound() * 100),
+                    )
+                    ->when(
+                        $range->upperBound() !== null,
+                        fn (Builder $query): Builder => $query->where('total_price', '<', $range->upperBound() * 100),
+                    );
+            })
+            ->collapsible();
     }
 }
