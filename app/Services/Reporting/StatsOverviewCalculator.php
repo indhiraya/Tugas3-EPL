@@ -44,23 +44,31 @@ class StatsOverviewCalculator
     /**
      * Build the base query for a table scoped to a date period
      *
+     * Split by table (rather than a single ternary-assigned $query) so
+     * each branch keeps a concrete Builder<Order>/Builder<Customer> type
+     * -- PHPStan could not previously narrow the union type enough to
+     * know notCancelled() (an Order-only scope) was only ever called on
+     * a Builder<Order>, even though that was always true at runtime.
+     *
      * @return Builder<Order> | Builder<Customer>
      */
     protected function buildPeriodQuery(string $table, DateRange $period): Builder
     {
-        // SQL: SELECT ... FROM orders WHERE created_at BETWEEN :start AND :end AND status != 'cancelled'
         // SQL: SELECT ... FROM customers WHERE created_at BETWEEN :start AND :end
-        $query = $table === self::TABLE_CUSTOMERS
-            ? Customer::query()
-            : Order::query()->withoutGlobalScopes();
+        if ($table === self::TABLE_CUSTOMERS) {
+            return Customer::query()
+                ->whereBetween('created_at', [$period->start, $period->end]);
+        }
 
-        $query->whereBetween('created_at', [$period->start, $period->end]);
+        // SQL: SELECT ... FROM orders WHERE created_at BETWEEN :start AND :end AND status != 'cancelled'
+        $query = Order::query()
+            ->withoutGlobalScopes()
+            ->whereBetween('created_at', [$period->start, $period->end]);
 
         if ($table === self::TABLE_ORDERS) {
             $query->notCancelled();
         }
 
-        /** @var Builder<Order>|Builder<Customer> $query */
         return $query;
     }
 

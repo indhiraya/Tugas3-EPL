@@ -33,15 +33,16 @@ class ListProducts extends Component implements HasActions, HasForms, HasTable
 
     public function table(Table $table): Table
     {
+        /** @var \Illuminate\Database\Eloquent\Builder<Product> $query */
+        $query = Product::query();
+
         return $table
             // SQL: SELECT products.*, SUM(order_item.qty) AS items_sum_qty,
             //      SUM(order_item.unit_price) AS items_sum_unit_price
             //      FROM products
             //      LEFT JOIN order_item ON order_item.product_id = products.id
             //      GROUP BY products.id
-            ->query(
-                Product::query()
-            )
+            ->query($query)
             ->columns([
                 TextColumn::make('name'),
                 TextColumn::make('items_sum_qty')
