@@ -1,8 +1,10 @@
-# Reengineering cafe-pos — Tahap 1, 2-A, 2-B, 2-C
+# Reengineering cafe-pos — Tahap 1, 2-A, 2-B, 2-C, 2-D
 
-Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Tahap 2-C mengubah 6 dari 10 service (lihat C.2-C) dari static menjadi ber-instance (DI) — HANYA hapus `static`, ganti `static::`/`self::` ke `$this->`, dan ubah cara pemanggil me-resolve instance; tidak ada perubahan logika, nama method, visibilitas, parameter, atau nilai kembalian. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace/gaya panggilan SAAT ditulis (Tahap 1/2-A, sebelum 2-B/2-C) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur dan gaya panggilan terkini ada di bagian C.2-B, C.2-C, dan D.
+Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Tahap 2-C mengubah 6 dari 10 service (lihat C.2-C) dari static menjadi ber-instance (DI) — HANYA hapus `static`, ganti `static::`/`self::` ke `$this->`, dan ubah cara pemanggil me-resolve instance; tidak ada perubahan logika, nama method, visibilitas, parameter, atau nilai kembalian. Tahap 2-D (lihat C.2-D) mengubah `PaymentSettlementService` ke DI, memperbaiki eager-load N+1 di aksi cetak PDF, menghapus relasi warisan `Order::payment()`, dan memisahkan penyesuaian stok ke event `OrderStatusChanged` + listener. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace/gaya panggilan/arsitektur SAAT ditulis (Tahap 1/2-A, sebelum 2-B/2-C/2-D) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur dan gaya panggilan terkini ada di bagian C dan D.
 
 ## A. Reverse engineering
+
+> Seluruh bagian A ini (A.1-A.4) adalah SNAPSHOT reverse engineering pada commit `17c8a11` (titik awal branch `reengineering-epl`, Tahap 1), BUKAN kondisi kode sekarang. Empat batch kode produksi sesudahnya (2-B, 2-C, 2-D — lihat bagian C) sudah mengubah namespace, cara pemanggilan service, dan arsitektur stok/pembayaran yang digambarkan di sini. Gunakan bagian C dan D untuk kondisi terkini.
 
 ### A.1 Peta lapisan (verifikasi via `find`, lihat D.3)
 
@@ -113,6 +115,20 @@ erDiagram
 - Bukti angka sebelum → sesudah: method static di `app/Services` **40 → 18** (lihat D.1 untuk rincian per berkas; 18 tersisa = `OrderFormValidator` 7 + `PaymentSettlementService` 7 + `FilamentConfigurationService` 1 + `NotificationBodyBuilder` 3 — keempatnya SENGAJA tidak disentuh batch ini sesuai cakupan). PHPStan 25 error → 25 error (tidak berubah, diverifikasi tiap commit). Jumlah berkas `app/` tetap 85 (tidak ada berkas kelas baru/hilang, hanya isi method yang berubah). Pencarian sisa pemanggilan static (`Kelas::method(`) untuk keenam kelas di seluruh repo di luar `vendor/`: kosong setelah tiap commit (hanya tersisa penyebutan di `docs/LOG-REFACTORING.md`, `docs/REENGINEERING.md` bagian A/B yang sengaja tidak ditulis ulang sebagai rekaman historis, dan `.github/copilot/*.md` yang di luar cakupan instruksi).
 - Catatan perilaku/risiko: tidak ada perubahan perilaku yang disengaja. Tidak ada closure `static fn`/`static function` yang memanggil method sesama di keenam kelas ini, sehingga tidak ada kasus yang perlu diubah untuk aturan "closure static tidak boleh `$this`".
 
+### C.2-D Batch 2-D: PaymentSettlementService ber-DI, fix N+1 nota, hapus relasi warisan, event stok
+
+- Commit 1 (`test:`) — karakterisasi `DateRangeService` dengan `Carbon::setTestNow()`: 3 kasus (dateString null, string valid, string gagal parse). Temuan: input yang gagal total parse melempar `Carbon\Exceptions\InvalidFormatException`, BUKAN mengembalikan null — sehingga fallback `!== null` di kode (baris 21-24) tidak pernah tercapai lewat jalur ini. Dicatat, tidak diperbaiki.
+- Commit 2 (`refactor:`) — `PaymentSettlementService` ke DI. Investigasi dulu: aksi cetak (`OrderTable::getPdfAction()`) memakai `Blade::render('invoice', [...])`, tes nota memakai `view('invoice', [...])->render()`; diverifikasi lewat `Illuminate\View\Component::extractBladeViewFromString()` bahwa `Blade::render()` mendeteksi nama view yang sudah ada dan mendelegasikan ke resolusi view normal — keduanya merender berkas Blade yang sama. **Pilihan (B) `@inject` di Blade**, bukan (A) method pembangun data: (A) akan memaksa aksi cetak dan 3 berkas tes nota mengubah cara memanggil `view()`; (B) hanya menyentuh `resources/views/invoice.blade.php`, nol perubahan di `OrderTable.php` dan nol perubahan assertion tes nota. PHPStan turun 25 → 22 (3 error `staticClassAccess.privateMethod` milik kelas ini hilang alami lewat `$this->`).
+- Commit 3 (`fix:`) — eager-load `OrderTable.php:163` dari `'payment'` (hasOne, salah target) ke `'payments'` (hasMany, yang benar-benar dibaca `invoice.blade.php`), menutup N+1. Tes baru mengambil closure aksi lewat `Action::getActionFunction()` (method publik Filament) dan memanggilnya manual tanpa mengirim `StreamedResponse`-nya, agar `$record->load(...)` tereksekusi tanpa memicu render Blade/dompdf yang berat. Perubahan performa, bukan fungsional.
+- Commit 4 (`refactor:`) — hapus `Order::payment()` (hasOne warisan). Pencarian ulang lengkap (`->payment\b`, `'payment'`, `"payment`, `payment\.`, `->payment(`) di `app/`, `resources/`, `database/`, `routes/`, `tests/`, `config/` di luar `vendor/`: satu-satunya pemakaian nyata tersisa adalah `tests/Feature/MultiPaymentTest.php` (`test_backward_compatibility_with_existing_single_payment`, assertion `$order->payment->id`). Tes TIDAK dihapus — hanya assertion itu yang dihapus; 2 assertion `payments()` yang sudah ada dipertahankan.
+- Commit 5 (`test:`) — karakterisasi "pesanan dibuat langsung dengan status yang mengonsumsi stok", ditambahkan SEBELUM commit refactor event (sesuai instruksi) karena belum ada tes untuk kasus ini. Temuan (diverifikasi tinker): item tidak mungkin ada pada saat `Order` baru pertama kali tersimpan (butuh `order_id` yang baru terbit), dan save() yang dipicu `touch()` dari item yang ditambahkan setelahnya TIDAK lagi `isDirty('status')` — jadi stok TIDAK berkurang sama sekali untuk skenario ini. Dipin apa adanya.
+- Commit 6 (`refactor:`) — pisahkan penyesuaian stok ke `App\Events\OrderStatusChanged` (Order, status lama, status baru) + `App\Listeners\AdjustStockOnOrderStatusChange` (sinkron, tanpa `ShouldQueue`). `OrderObserver::saved()` memicu event pada kondisi PERSIS sama dengan `InventoryService::adjustForOrderSaved()` lama (`isDirty('status')`); logika derivasi status lama/baru dipindah apa adanya ke Observer. `InventoryService::handleStatusChange()` diubah visibility protected→public (satu-satunya perubahan pada kelas ini); `adjustForOrderSaved()` yang jadi orphan dihapus. `OrderObserver` tidak lagi bergantung pada `InventoryService`. Tidak ada `EventServiceProvider` di app ini — murni auto-discovery Laravel; diverifikasi `php artisan event:list` menunjukkan `OrderStatusChanged` dengan **tepat satu** listener (`AdjustStockOnOrderStatusChange@handle`). Tes DI dari commit `ec5fe0d` (2-C) diperbarui dengan sengaja (kini membuktikan LISTENER, bukan Observer, menerima `InventoryService` dari container); tes baru `OrderStatusChangedEventTest` (`Event::fake`) membuktikan event terpicu tepat sekali saat status berubah dan tidak terpicu saat save tanpa perubahan status.
+- Commit 7 (`docs:`) — pembaruan dokumen ini.
+- Tes: 152 lulus sebelum batch (sesudah 2-C) → 157 lulus (442 assertion) setelah commit 6, sebelum docs. Diverifikasi satu per satu per commit, tidak ada yang gagal/dilemahkan.
+- PHPStan: 25 (sebelum 2-D) → 22 (sesudah commit 2) → tetap 22 di commit 3-6 (lihat D.5).
+- Bukti angka sebelum → sesudah: jumlah berkas `app/Services` tetap 10 (lihat D.3), method static `PaymentSettlementService.php` 7 → 0 (lihat D.1.f). Jumlah berkas `app/` 85 → 87 (+`app/Events/OrderStatusChanged.php`, +`app/Listeners/AdjustStockOnOrderStatusChange.php`).
+- Catatan perilaku/risiko: satu perubahan performa disengaja (eager-load N+1, commit 3) dan satu perubahan struktural pada tes warisan (assertion `$order->payment->id` dihapus, commit 4) — keduanya dicatat eksplisit di pesan commit masing-masing, bukan "diperbaiki diam-diam". Tidak ada perubahan perilaku stok/pembayaran yang disengaja lainnya.
+
 ## D. Metrik "sebelum reengineering" (hanya angka hasil ukur, Tahap 2-A)
 
 > Angka D.1-D.5 di bawah adalah baseline SEBELUM batch kode produksi apa pun (termasuk sebelum 2-B). Batch 2-B (pemindahan murni, tanpa ubah logika/method) **tidak mengubah** jumlah method static maupun jumlah file per lapisan secara total — hanya lokasi/namespace-nya. D.1.c dan D.3.c di bawah mencatat skrip PERSIS yang dipakai supaya bisa diulang di akhir proyek untuk dibandingkan apple-to-apple.
@@ -156,6 +172,24 @@ Koreksi: Tahap 1 tidak menyebutkan total angka ini secara eksplisit tervalidasi;
 
 `app/Filament` total method static: tetap **169** (tidak disentuh batch ini — pemanggil widget/resource hanya berubah cara memanggil service, bukan kehilangan/menambah method static miliknya sendiri).
 
+#### D.1.f `app/Services` SETELAH Tahap 2-D (skrip D.1.c dijalankan ulang persis)
+
+| Berkas | Sebelum 2-D | Sesudah 2-D |
+|---|---|---|
+| `Inventory/InventoryService.php` | 0 | 0 |
+| `Orders/OrderCalculationService.php` | 0 | 0 |
+| `Orders/OrderFormValidator.php` | 7 | 7 (di luar cakupan 2-D) |
+| `Payments/PaymentSettlementService.php` | 7 | **0** (ber-DI) |
+| `Reporting/ChartDataService.php` | 0 | 0 |
+| `Reporting/DateRangeService.php` | 0 | 0 |
+| `Reporting/OrderStatsCalculator.php` | 0 | 0 |
+| `Reporting/StatsOverviewCalculator.php` | 0 | 0 |
+| `Support/FilamentConfigurationService.php` | 1 | 1 (tetap static, keputusan B.5) |
+| `Support/NotificationBodyBuilder.php` | 3 | 3 (tetap static, keputusan B.5) |
+| **Total `app/Services`** | **18** | **11** |
+
+`app/Filament` total method static: tetap **169**.
+
 #### D.1.c Skrip persis (untuk diulang di akhir proyek)
 
 ```bash
@@ -173,6 +207,8 @@ find app/Filament -name "*.php" -exec grep -E "^\s*(public|protected|private)?\s
 ### D.2 Jumlah tes
 
 **146 lulus, 415 assertion** (`php artisan test`, dijalankan ulang pada commit `17c8a11`, sebelum penambahan tes Tahap 2-A).
+
+**Setelah Tahap 2-D**: **157 lulus, 442 assertion** (diverifikasi setelah commit 6 batch 2-D, sebelum commit docs ini). Riwayat per batch: 146 (17c8a11) → 148 (akhir 2-A) → 148 (akhir 2-B, murni pemindahan) → 149 (akhir 2-C) → 157 (akhir 2-D, sebelum docs).
 
 ### D.3 Jumlah berkas per lapisan (`find <folder> -name '*.php' | wc -l`, total 85, cocok dengan Tahap 1)
 
@@ -222,6 +258,8 @@ find app -name '*.php' | wc -l   # total, harus sama dengan jumlah semua baris d
 
 Catatan setelah 2-B: baris pertama (`app/Services`) kini menghitung rekursif ke 5 subfolder (`find` tanpa `-maxdepth 1` sudah otomatis rekursif) — jumlahnya tetap 10, hanya lokasinya berpindah (lihat D.3.d).
 
+Catatan setelah 2-D: total `app/` **85 → 87** (skrip di atas dijalankan ulang persis). Dua baris baru perlu ditambahkan ke daftar folder (tidak ada di baseline Tahap 1 karena foldernya belum ada): `find app/Events -name '*.php' | wc -l` = 1 (`OrderStatusChanged.php`), `find app/Listeners -name '*.php' | wc -l` = 1 (`AdjustStockOnOrderStatusChange.php`). Semua baris lain tidak berubah.
+
 #### D.3.d Struktur `app/Services` setelah batch 2-B (untuk referensi, bukan baseline "sebelum")
 
 ```
@@ -250,6 +288,8 @@ Hasil: **0 baris duplikat** dari total **181 baris** di tabel `order_item` (data
 **25 error** (`vendor/bin/phpstan analyse -c phpstan.neon --no-progress --error-format=json`, exit code 1). Keluaran JSON lengkap disimpan di `%TEMP%\phpstan-sebelum.json` (di luar repo, tidak dikomit). Kategori terbesar: `staticClassAccess.privateMethod` (7, dari `OrderForm.php` dan `PaymentSettlementService.php` — diperbaiki dengan `self::`/`$this->`, **bukan** dengan DI, sesuai koreksi Tahap 2-A butir (b)).
 
 **Setelah Tahap 2-C**: tetap **25 error** (`vendor/bin/phpstan analyse -c phpstan.neon --no-progress`, dijalankan ulang setelah commit terakhir konversi DI). Tidak berkurang karena 7 dari 7 error `staticClassAccess.privateMethod` berasal dari `OrderForm.php` (4, bukan service) dan `PaymentSettlementService.php` (3, service yang SENGAJA tidak disentuh batch ini) — bukan dari salah satu dari 6 service yang dikonversi. Tidak bertambah karena konversi static→instance tidak memperkenalkan tipe baru yang tidak dikenal PHPStan (constructor injection dan `app(Kelas::class)` keduanya type-safe).
+
+**Setelah Tahap 2-D**: **22 error** (turun dari 25). Turun pada commit 2 (PaymentSettlementService ke DI): 3 error `staticClassAccess.privateMethod` milik `PaymentSettlementService.php` hilang alami lewat `$this->`. Tetap 22 di commit 3 (fix eager-load), 4 (hapus `Order::payment()`), dan 6 (event stok) — diverifikasi tiap commit, tidak ada error baru. Sisa 22 = 4 `staticClassAccess.privateMethod` (`OrderForm.php`, di luar cakupan 2-D) + 18 lainnya (kategori sama seperti Tahap 1, lihat tabel kategori di laporan Tahap 1).
 
 ### D.6 Lizard / PhpMetrics / jscpd
 
