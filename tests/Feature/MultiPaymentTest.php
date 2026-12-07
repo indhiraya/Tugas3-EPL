@@ -213,7 +213,11 @@ class MultiPaymentTest extends TestCase
         ]);
 
         // Test that the invoice template can render without errors
-        $html = view('invoice', ['order' => $order])->render();
+        $html = view('invoice', [
+            'order' => $order,
+            'paidAmount' => app(PaymentSettlementService::class)->getPaidAmount($order) / 100,
+            'changeAmount' => app(PaymentSettlementService::class)->getChangeAmount($order) / 100,
+        ])->render();
 
         $this->assertStringContainsString('PAYMENTS', $html);
         $this->assertStringContainsString('CASH', $html);

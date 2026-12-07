@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Orders\Components;
 use App\Enums\OrderStatus;
 use App\Enums\OrderTotalRange;
 use App\Models\Order;
+use App\Services\Payments\PaymentSettlementService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -168,11 +169,31 @@ class OrderTable
 
                 return response()->streamDownload(function () use ($record) {
                     echo Pdf::loadHtml(
-                        Blade::render('invoice', ['order' => $record])
+                        Blade::render('invoice', static::buildInvoiceViewData($record))
                     )->stream();
                 }, $filename);
             })
             ->hidden(fn (Order $record): bool => $record->status !== OrderStatus::Completed);
+    }
+
+    /**
+     * Prepare the data the invoice (nota) view needs, so the view only
+     * displays pre-computed values instead of resolving services itself.
+     *
+     * @return array{order: Order, paidAmount: float, changeAmount: float}
+     */
+    protected static function buildInvoiceViewData(Order $record): array
+    {
+        $paymentSettlementService = app(PaymentSettlementService::class);
+
+        return [
+            'order' => $record,
+            // getPaidAmount()/getChangeAmount() return raw cents (SQL sum,
+            // bypassing the Eloquent MoneyCast); divide by 100 for display,
+            // same as the view used to do right after @inject.
+            'paidAmount' => $paymentSettlementService->getPaidAmount($record) / 100,
+            'changeAmount' => $paymentSettlementService->getChangeAmount($record) / 100,
+        ];
     }
 
     /** @return array<BulkActionGroup> */

@@ -83,7 +83,11 @@ class AcceptanceCriteriaTest extends TestCase
         $this->assertEquals(2500, $changeAmount); // 25.00 change in cents
 
         // Verify invoice displays change
-        $html = view('invoice', ['order' => $order])->render();
+        $html = view('invoice', [
+            'order' => $order,
+            'paidAmount' => app(PaymentSettlementService::class)->getPaidAmount($order) / 100,
+            'changeAmount' => $changeAmount / 100,
+        ])->render();
         $this->assertStringContainsString('CHANGE', $html);
         $this->assertStringContainsString('25', $html); // Change amount should be visible
     }
@@ -122,7 +126,11 @@ class AcceptanceCriteriaTest extends TestCase
         ]);
 
         // Verify invoice shows payment breakdown
-        $html = view('invoice', ['order' => $order])->render();
+        $html = view('invoice', [
+            'order' => $order,
+            'paidAmount' => app(PaymentSettlementService::class)->getPaidAmount($order) / 100,
+            'changeAmount' => app(PaymentSettlementService::class)->getChangeAmount($order) / 100,
+        ])->render();
 
         $this->assertStringContainsString('PAYMENTS', $html);
         $this->assertStringContainsString('CASH', $html);

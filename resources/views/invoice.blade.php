@@ -163,12 +163,6 @@
                     </td>
                 </tr>
 
-                @inject('paymentSettlementService', 'App\Services\Payments\PaymentSettlementService')
-                @php
-                    $paidAmount = $paymentSettlementService->getPaidAmount($order) / 100; // Convert cents to dollars
-                    $changeAmount = $paymentSettlementService->getChangeAmount($order) / 100; // Convert cents to dollars
-                @endphp
-
                 @if($order->payments->count() > 0)
                     <tr>
                         <th colspan="2">

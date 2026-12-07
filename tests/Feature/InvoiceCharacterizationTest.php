@@ -127,4 +127,15 @@ class InvoiceCharacterizationTest extends TestCase
         $this->assertStringContainsString('CHANGE', $html);
         $this->assertStringContainsString(number_format(25), $html);
     }
+
+    /**
+     * Guards the Batch 2-I goal itself: the view must only display data its
+     * caller prepared, not resolve services on its own via @inject/app().
+     */
+    public function test_invoice_view_does_not_use_inject(): void
+    {
+        $source = file_get_contents(resource_path('views/invoice.blade.php'));
+
+        $this->assertStringNotContainsString('@inject', $source);
+    }
 }
