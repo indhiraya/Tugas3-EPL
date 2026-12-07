@@ -17,9 +17,10 @@ class CustomersChart extends ChartWidget
 
     protected function getData(): array
     {
-        $data = ChartDataService::getCustomersChartData();
+        $chartDataService = app(ChartDataService::class);
+        $data = $chartDataService->getCustomersChartData();
 
-        return ChartDataService::buildChartResponse(
+        return $chartDataService->buildChartResponse(
             $data,
             __('widgets/customers-chart.datasets.label'),
             __('widgets/customers-chart.labels')

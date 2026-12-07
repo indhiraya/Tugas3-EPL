@@ -15,9 +15,9 @@ class ChartDataService
      *
      * @return array<int, int> Array of monthly order counts
      */
-    public static function getOrdersChartData(): array
+    public function getOrdersChartData(): array
     {
-        return self::buildTrendData(
+        return $this->buildTrendData(
             Trend::query(Order::query()->withoutGlobalScopes()->notCancelled()),
             now()->startOfYear(),
             now()->endOfYear()
@@ -29,9 +29,9 @@ class ChartDataService
      *
      * @return array<int, int> Array of monthly customer counts
      */
-    public static function getCustomersChartData(): array
+    public function getCustomersChartData(): array
     {
-        return self::buildTrendData(
+        return $this->buildTrendData(
             Trend::model(Customer::class),
             now()->startOfYear(),
             now()->endOfYear()
@@ -46,7 +46,7 @@ class ChartDataService
      * @param  Carbon  $end  End date for the trend
      * @return array<int, int> Array of aggregated values by month
      */
-    private static function buildTrendData(mixed $trend, Carbon $start, Carbon $end): array
+    private function buildTrendData(mixed $trend, Carbon $start, Carbon $end): array
     {
         return $trend
             ->between(start: $start, end: $end)
@@ -64,7 +64,7 @@ class ChartDataService
      * @param  array<int, string>  $labels  Labels for chart axes
      * @return array<string, mixed> Formatted chart response
      */
-    public static function buildChartResponse(array $data, string $label, array $labels): array
+    public function buildChartResponse(array $data, string $label, array $labels): array
     {
         return [
             'datasets' => [

@@ -35,7 +35,7 @@ class ChartDataServiceTest extends TestCase
         Order::factory()->create(['status' => OrderStatus::Completed, 'created_at' => Carbon::create(2026, 3, 10)]);
         Order::factory()->create(['status' => OrderStatus::Cancelled, 'created_at' => Carbon::create(2026, 3, 10)]);
 
-        $data = ChartDataService::getOrdersChartData();
+        $data = app(ChartDataService::class)->getOrdersChartData();
 
         // Index 2 = Maret (bulan ke-3, 0-based) pada array 12 bulan hasil perMonth().
         $this->assertSame(3, $data[2]);
@@ -48,7 +48,7 @@ class ChartDataServiceTest extends TestCase
         $order = Order::factory()->create(['status' => OrderStatus::New, 'created_at' => Carbon::create(2026, 1, 20)]);
         $order->delete();
 
-        $data = ChartDataService::getOrdersChartData();
+        $data = app(ChartDataService::class)->getOrdersChartData();
 
         $this->assertSame(1, $data[0]);
     }
@@ -61,7 +61,7 @@ class ChartDataServiceTest extends TestCase
         Order::factory()->create(['status' => OrderStatus::New, 'created_at' => Carbon::create(2025, 12, 31)]);
         Order::factory()->create(['status' => OrderStatus::New, 'created_at' => Carbon::create(2027, 1, 1)]);
 
-        $data = ChartDataService::getOrdersChartData();
+        $data = app(ChartDataService::class)->getOrdersChartData();
 
         $this->assertSame(1, $data[0]);
         $this->assertSame(12, count($data));

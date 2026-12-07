@@ -17,9 +17,10 @@ class OrdersChart extends ChartWidget
 
     protected function getData(): array
     {
-        $data = ChartDataService::getOrdersChartData();
+        $chartDataService = app(ChartDataService::class);
+        $data = $chartDataService->getOrdersChartData();
 
-        return ChartDataService::buildChartResponse(
+        return $chartDataService->buildChartResponse(
             $data,
             __('widgets/orders-chart.datasets.label'),
             __('widgets/orders-chart.labels')
