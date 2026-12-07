@@ -21,9 +21,19 @@ class Dashboard extends BaseDashboard
                     ->schema([
                         DateRangePicker::make('created_at')
                             ->label(__('pages/dashboard.filter.date_range'))
+                            ->helperText(__('pages/dashboard.filter.date_range_helper'))
+                            ->prefixIcon('heroicon-o-calendar-days')
                             ->defaultThisMonth()
                             ->alwaysShowCalendar(false)
-                            ->autoApply(),
+                            ->autoApply()
+                            ->ranges([
+                                __('pages/dashboard.filter.ranges.today') => [now(), now()],
+                                __('pages/dashboard.filter.ranges.last_7_days') => [now()->subDays(6), now()],
+                                __('pages/dashboard.filter.ranges.last_30_days') => [now()->subDays(29), now()],
+                                __('pages/dashboard.filter.ranges.this_month') => [now()->startOfMonth(), now()->endOfMonth()],
+                                __('pages/dashboard.filter.ranges.last_month') => [now()->subMonthNoOverflow()->startOfMonth(), now()->subMonthNoOverflow()->endOfMonth()],
+                                __('pages/dashboard.filter.ranges.this_year') => [now()->startOfYear(), now()->endOfYear()],
+                            ]),
                     ]),
             ]);
     }
