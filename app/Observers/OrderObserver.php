@@ -3,7 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Order;
-use App\Services\InventoryService;
+use App\Services\Inventory\InventoryService;
 use App\Services\Orders\OrderCalculationService;
 
 class OrderObserver
