@@ -118,15 +118,19 @@ class OrderItemsRepeater
 
     protected static function validateItemsRepeater(string $_attribute, mixed $value, Closure $fail): void
     {
-        if (! OrderFormValidator::validateItemsArray($value)) {
-            $fail(OrderFormValidator::getItemsValidationMessage());
+        $validator = app(OrderFormValidator::class);
+
+        if (! $validator->validateItemsArray($value)) {
+            $fail($validator->getItemsValidationMessage());
         }
     }
 
     protected static function validateInventoryAvailability(string $_attribute, mixed $value, Closure $fail): void
     {
-        if (! OrderFormValidator::validateInventoryAvailability($value)) {
-            $fail(OrderFormValidator::getInventoryValidationMessage());
+        $validator = app(OrderFormValidator::class);
+
+        if (! $validator->validateInventoryAvailability($value)) {
+            $fail($validator->getInventoryValidationMessage());
         }
     }
 

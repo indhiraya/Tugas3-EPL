@@ -10,7 +10,7 @@ class OrderFormValidator
     /**
      * Validate that the items array contains at least one item with quantity > 0
      */
-    public static function validateItemsArray(mixed $value): bool
+    public function validateItemsArray(mixed $value): bool
     {
         if (! is_array($value)) {
             return false;
@@ -28,21 +28,21 @@ class OrderFormValidator
     /**
      * Validate that all items have sufficient stock
      */
-    public static function validateInventoryAvailability(mixed $value): bool
+    public function validateInventoryAvailability(mixed $value): bool
     {
         if (! is_array($value)) {
             return true; // Let other validation handle array validation
         }
 
-        $itemsWithQty = static::filterItemsWithQuantity($value);
+        $itemsWithQty = $this->filterItemsWithQuantity($value);
 
         if ($itemsWithQty->isEmpty()) {
             return true;
         }
 
-        $stockLevels = static::fetchStockLevels($itemsWithQty);
+        $stockLevels = $this->fetchStockLevels($itemsWithQty);
 
-        return static::hasSufficientStock($itemsWithQty, $stockLevels);
+        return $this->hasSufficientStock($itemsWithQty, $stockLevels);
     }
 
     /**
@@ -51,7 +51,7 @@ class OrderFormValidator
      * @param  array<int|string, array<string, mixed>>  $items
      * @return Collection<int|string, array<string, mixed>>
      */
-    protected static function filterItemsWithQuantity(array $items): Collection
+    protected function filterItemsWithQuantity(array $items): Collection
     {
         return collect($items)
             ->filter(fn (array $item): bool => (int) ($item['qty'] ?? 0) > 0 && isset($item['product_id']));
@@ -63,7 +63,7 @@ class OrderFormValidator
      * @param  Collection<int|string, array<string, mixed>>  $items
      * @return Collection<int, int>
      */
-    protected static function fetchStockLevels(Collection $items): Collection
+    protected function fetchStockLevels(Collection $items): Collection
     {
         return Product::query()
             ->whereIn('id', $items->pluck('product_id'))
@@ -74,7 +74,7 @@ class OrderFormValidator
      * @param  Collection<int|string, array<string, mixed>>  $items
      * @param  Collection<int, int>  $stockLevels
      */
-    protected static function hasSufficientStock(Collection $items, Collection $stockLevels): bool
+    protected function hasSufficientStock(Collection $items, Collection $stockLevels): bool
     {
         foreach ($items as $item) {
             $stock = $stockLevels->get($item['product_id']);
@@ -90,7 +90,7 @@ class OrderFormValidator
     /**
      * Get validation error message for items
      */
-    public static function getItemsValidationMessage(): string
+    public function getItemsValidationMessage(): string
     {
         return __('resources/order.validation.at_least_one_item');
     }
@@ -98,7 +98,7 @@ class OrderFormValidator
     /**
      * Get validation error message for inventory
      */
-    public static function getInventoryValidationMessage(): string
+    public function getInventoryValidationMessage(): string
     {
         return __('resources/order.validation.insufficient_stock');
     }

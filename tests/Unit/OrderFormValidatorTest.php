@@ -23,7 +23,7 @@ class OrderFormValidatorTest extends TestCase
             ],
         ];
 
-        $this->assertTrue(OrderFormValidator::validateInventoryAvailability($items));
+        $this->assertTrue(app(OrderFormValidator::class)->validateInventoryAvailability($items));
     }
 
     public function test_validates_inventory_availability_fails_when_insufficient_stock(): void
@@ -37,7 +37,7 @@ class OrderFormValidatorTest extends TestCase
             ],
         ];
 
-        $this->assertFalse(OrderFormValidator::validateInventoryAvailability($items));
+        $this->assertFalse(app(OrderFormValidator::class)->validateInventoryAvailability($items));
     }
 
     public function test_validates_inventory_availability_handles_mixed_products(): void
@@ -56,7 +56,7 @@ class OrderFormValidatorTest extends TestCase
             ],
         ];
 
-        $this->assertFalse(OrderFormValidator::validateInventoryAvailability($items));
+        $this->assertFalse(app(OrderFormValidator::class)->validateInventoryAvailability($items));
     }
 
     public function test_validates_inventory_availability_ignores_zero_quantity(): void
@@ -70,12 +70,12 @@ class OrderFormValidatorTest extends TestCase
             ],
         ];
 
-        $this->assertTrue(OrderFormValidator::validateInventoryAvailability($items));
+        $this->assertTrue(app(OrderFormValidator::class)->validateInventoryAvailability($items));
     }
 
     public function test_validates_inventory_availability_returns_true_when_value_is_not_array(): void
     {
-        $this->assertTrue(OrderFormValidator::validateInventoryAvailability('not-an-array'));
+        $this->assertTrue(app(OrderFormValidator::class)->validateInventoryAvailability('not-an-array'));
     }
 
     public function test_validates_inventory_availability_passes_when_stock_equals_quantity(): void
@@ -89,7 +89,7 @@ class OrderFormValidatorTest extends TestCase
             ],
         ];
 
-        $this->assertTrue(OrderFormValidator::validateInventoryAvailability($items));
+        $this->assertTrue(app(OrderFormValidator::class)->validateInventoryAvailability($items));
     }
 
     public function test_validates_inventory_availability_skips_item_when_product_not_found_in_database(): void
@@ -101,7 +101,7 @@ class OrderFormValidatorTest extends TestCase
             ],
         ];
 
-        $this->assertTrue(OrderFormValidator::validateInventoryAvailability($items));
+        $this->assertTrue(app(OrderFormValidator::class)->validateInventoryAvailability($items));
     }
 
     public function test_validates_inventory_availability_runs_single_query_when_items_present(): void
@@ -113,7 +113,7 @@ class OrderFormValidatorTest extends TestCase
             $queryCount++;
         });
 
-        OrderFormValidator::validateInventoryAvailability([
+        app(OrderFormValidator::class)->validateInventoryAvailability([
             [
                 'product_id' => $product->id,
                 'qty' => 5,
@@ -130,7 +130,7 @@ class OrderFormValidatorTest extends TestCase
             $queryCount++;
         });
 
-        OrderFormValidator::validateInventoryAvailability([
+        app(OrderFormValidator::class)->validateInventoryAvailability([
             [
                 'product_id' => 1,
                 'qty' => 0,
