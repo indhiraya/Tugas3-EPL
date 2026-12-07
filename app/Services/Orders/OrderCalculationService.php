@@ -12,7 +12,7 @@ class OrderCalculationService
      * @param  Order  $order  The order to calculate total for
      * @return float The calculated total price
      */
-    public static function calculateTotalPrice(Order $order): float
+    public function calculateTotalPrice(Order $order): float
     {
         // SQL SUM returns raw cents from DB. Divide by 100 to get the display
         // value, since MoneyCast::set() will multiply by 100 when storing.
@@ -26,7 +26,7 @@ class OrderCalculationService
      *
      * @param  Order  $order  The order being deleted
      */
-    public static function handleOrderDeletion(Order $order): void
+    public function handleOrderDeletion(Order $order): void
     {
         // Delete all payments associated with this order
         $order->payments()->delete();

@@ -8,11 +8,14 @@ use App\Services\Orders\OrderCalculationService;
 
 class OrderObserver
 {
-    public function __construct(private InventoryService $inventoryService) {}
+    public function __construct(
+        private InventoryService $inventoryService,
+        private OrderCalculationService $orderCalculationService,
+    ) {}
 
     public function saving(Order $order): void
     {
-        $order->total_price = OrderCalculationService::calculateTotalPrice($order);
+        $order->total_price = $this->orderCalculationService->calculateTotalPrice($order);
     }
 
     public function saved(Order $order): void
@@ -22,6 +25,6 @@ class OrderObserver
 
     public function deleting(Order $order): void
     {
-        OrderCalculationService::handleOrderDeletion($order);
+        $this->orderCalculationService->handleOrderDeletion($order);
     }
 }
