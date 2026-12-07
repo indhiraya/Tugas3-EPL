@@ -12,7 +12,7 @@ class DateRangeService
      * @param  string|null  $dateString  Date range string in format 'd/m/Y - d/m/Y'
      * @return array{0: Carbon, 1: Carbon, 2: string} Array containing start date, end date, and period label
      */
-    public static function getCarbonInstancesFromDateString(?string $dateString): array
+    public function getCarbonInstancesFromDateString(?string $dateString): array
     {
         $format = 'd/m/Y';
 
@@ -25,7 +25,7 @@ class DateRangeService
 
         $diff = $from->diffInDays($to);
 
-        $label = self::getDateRangeLabel($diff);
+        $label = $this->getDateRangeLabel($diff);
 
         return [$from, $to, $label];
     }
@@ -36,7 +36,7 @@ class DateRangeService
      * @param  float|int  $diff  Number of days between dates
      * @return string Period label: 'perDay', 'perWeek', 'perMonth', or 'perYear'
      */
-    public static function getDateRangeLabel(float | int $diff): string
+    public function getDateRangeLabel(float | int $diff): string
     {
         if ($diff >= 365) {
             return 'perYear';

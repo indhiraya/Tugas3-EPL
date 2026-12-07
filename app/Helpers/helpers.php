@@ -9,13 +9,13 @@ if (function_exists('getCarbonInstancesFromDateString') === false) {
      */
     function getCarbonInstancesFromDateString(?string $dateString): array
     {
-        return DateRangeService::getCarbonInstancesFromDateString($dateString);
+        return app(DateRangeService::class)->getCarbonInstancesFromDateString($dateString);
     }
 }
 
 if (function_exists('getDateRangeLabel') === false) {
     function getDateRangeLabel(float | int $diff): string
     {
-        return DateRangeService::getDateRangeLabel($diff);
+        return app(DateRangeService::class)->getDateRangeLabel($diff);
     }
 }
