@@ -23,7 +23,7 @@ class OrderStatsCalculatorTest extends TestCase
         Order::factory()->create(['status' => OrderStatus::Completed]);
         Order::factory()->create(['status' => OrderStatus::Cancelled]);
 
-        $stats = OrderStatsCalculator::calculateStats(Order::query(), Order::query());
+        $stats = app(OrderStatsCalculator::class)->calculateStats(Order::query(), Order::query());
 
         $this->assertSame(5, $stats['totalOrders']);
         $this->assertSame(3, $stats['openOrders']);

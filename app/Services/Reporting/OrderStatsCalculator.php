@@ -18,7 +18,7 @@ class OrderStatsCalculator
      * @param  Builder<Order>  $baseTrendQuery
      * @return array<string, mixed>
      */
-    public static function calculateStats(Builder $baseQuery, Builder $baseTrendQuery): array
+    public function calculateStats(Builder $baseQuery, Builder $baseTrendQuery): array
     {
         // Clone to avoid mutating the shared page table query builder
         $stats = $baseQuery->clone()->selectRaw(implode(', ', [
@@ -27,7 +27,7 @@ class OrderStatsCalculator
             'AVG(total_price) as avg_price',
         ]), [OrderStatus::New->value, OrderStatus::Processing->value])->first();
 
-        $orderData = self::calculateTrendData($baseTrendQuery);
+        $orderData = $this->calculateTrendData($baseTrendQuery);
 
         return [
             'totalOrders' => (int) $stats->total_orders,
@@ -43,7 +43,7 @@ class OrderStatsCalculator
      * @param  Builder<Order>  $baseTrendQuery
      * @return Collection<int, TrendValue>
      */
-    protected static function calculateTrendData(Builder $baseTrendQuery): Collection
+    protected function calculateTrendData(Builder $baseTrendQuery): Collection
     {
         $trendQuery = Trend::query($baseTrendQuery)
             ->between(

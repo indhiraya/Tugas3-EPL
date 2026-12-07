@@ -30,7 +30,7 @@ class OrderStats extends BaseWidget
             $baseTrendQuery->where('status', $status);
         }
 
-        $stats = OrderStatsCalculator::calculateStats($baseQuery, $baseTrendQuery);
+        $stats = app(OrderStatsCalculator::class)->calculateStats($baseQuery, $baseTrendQuery);
 
         return [
             Stat::make('Total Orders', $stats['totalOrders']),
