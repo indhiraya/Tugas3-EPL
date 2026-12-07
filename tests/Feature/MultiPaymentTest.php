@@ -168,10 +168,12 @@ class MultiPaymentTest extends TestCase
 
     public function test_backward_compatibility_with_existing_single_payment(): void
     {
-        // Test that existing orders with the old single payment still work
+        // Pesanan lama yang hanya punya satu pembayaran tetap bekerja lewat
+        // relasi payments() (hasMany) saja -- relasi payment() (hasOne)
+        // warisan sudah dihapus dari Order (docs/REENGINEERING.md B.2),
+        // setelah dipastikan tak ada pemakaian lain selain di tes ini.
         $order = $this->createOrderWithTotalPrice(100.00);
 
-        // Create a payment the old way (single payment)
         $payment = Payment::factory()->create([
             'order_id' => $order->id,
             'amount' => 100.00,
@@ -179,8 +181,6 @@ class MultiPaymentTest extends TestCase
             'status' => PaymentStatus::Successful->value, // Will default to successful via migration
         ]);
 
-        // Should work with both old payment() and new payments() relationships
-        $this->assertEquals($payment->id, $order->payment->id);
         $this->assertCount(1, $order->payments);
         $this->assertEquals($payment->id, $order->payments->first()->id);
 

@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -31,7 +30,6 @@ use Illuminate\Support\Carbon;
  * @property-read Customer|null $customer
  * @property-read Collection<int, OrderItem> $items
  * @property-read int|null $items_count
- * @property-read Payment|null $payment
  * @property-read Collection<int, Payment> $payments
  * @property-read int|null $payments_count
  *
@@ -104,11 +102,5 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
-    }
-
-    /** @return HasOne<Payment,$this> */
-    public function payment(): HasOne
-    {
-        return $this->hasOne(Payment::class);
     }
 }
