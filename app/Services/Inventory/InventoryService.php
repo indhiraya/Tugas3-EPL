@@ -35,32 +35,13 @@ class InventoryService
     }
 
     /**
-     * Adjust stock quantities based on order status changes
-     *
-     * @param  Order  $order  The order that has been saved/updated
-     */
-    public function adjustForOrderSaved(Order $order): void
-    {
-        if ($order->isDirty('status')) {
-            $oldStatus = $order->getOriginal('status');
-            // If oldStatus is already an OrderStatus enum, use it directly
-            // If it's a string, convert it to enum
-            $oldStatusEnum = $oldStatus instanceof OrderStatus ? $oldStatus :
-                            ($oldStatus ? OrderStatus::from($oldStatus) : null);
-            $newStatus = $order->status;
-
-            $this->handleStatusChange($order, $oldStatusEnum, $newStatus);
-        }
-    }
-
-    /**
      * Handle stock adjustments when order status changes
      *
      * @param  Order  $order  The order
      * @param  OrderStatus|null  $oldStatus  Previous status
      * @param  OrderStatus  $newStatus  New status
      */
-    protected function handleStatusChange(Order $order, ?OrderStatus $oldStatus, OrderStatus $newStatus): void
+    public function handleStatusChange(Order $order, ?OrderStatus $oldStatus, OrderStatus $newStatus): void
     {
         $wasConsumingStock = (bool) $oldStatus?->consumesStock();
 
