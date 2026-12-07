@@ -60,6 +60,7 @@ class StatsOverviewCalculator
             $query->notCancelled();
         }
 
+        /** @var Builder<Order>|Builder<Customer> $query */
         return $query;
     }
 

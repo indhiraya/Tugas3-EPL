@@ -53,8 +53,11 @@ class OrderFormValidator
      */
     protected function filterItemsWithQuantity(array $items): Collection
     {
-        return collect($items)
+        /** @var Collection<int|string, array<string, mixed>> $filtered */
+        $filtered = collect($items)
             ->filter(fn (array $item): bool => (int) ($item['qty'] ?? 0) > 0 && isset($item['product_id']));
+
+        return $filtered;
     }
 
     /**

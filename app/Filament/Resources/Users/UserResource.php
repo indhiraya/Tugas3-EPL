@@ -264,6 +264,9 @@ class UserResource extends Resource implements HasShieldPermissions
         // SQL: SELECT users.*, roles.name FROM users
         //      LEFT JOIN model_has_roles ON model_has_roles.model_id = users.id AND model_has_roles.model_type = 'App\Models\User'
         //      LEFT JOIN roles ON roles.id = model_has_roles.role_id
-        return parent::getEloquentQuery()->with('roles');
+        /** @var Builder<User> $query */
+        $query = parent::getEloquentQuery()->with('roles');
+
+        return $query;
     }
 }

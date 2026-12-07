@@ -119,11 +119,14 @@ class OrderResource extends Resource implements HasShieldPermissions
     /** @return Builder<Order> */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()
+        /** @var Builder<Order> $query */
+        $query = parent::getEloquentQuery()
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ])
             ->with(['customer']);
+
+        return $query;
     }
 
     public static function getGloballySearchableAttributes(): array
@@ -148,6 +151,9 @@ class OrderResource extends Resource implements HasShieldPermissions
         //      LEFT JOIN customers ON customers.id = orders.customer_id
         //      LEFT JOIN order_item ON order_item.order_id = orders.id
         //      WHERE orders.number LIKE '%:search%'
-        return parent::getGlobalSearchEloquentQuery()->with(['customer']);
+        /** @var Builder<Order> $query */
+        $query = parent::getGlobalSearchEloquentQuery()->with(['customer']);
+
+        return $query;
     }
 }

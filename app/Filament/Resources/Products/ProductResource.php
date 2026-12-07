@@ -112,7 +112,10 @@ class ProductResource extends Resource implements HasShieldPermissions
         //      FROM products
         //      LEFT JOIN categories ON categories.id = products.category_id
         //      WHERE products.name LIKE '%:search%'
-        return parent::getGlobalSearchEloquentQuery()->with(['category']);
+        /** @var Builder<Product> $query */
+        $query = parent::getGlobalSearchEloquentQuery()->with(['category']);
+
+        return $query;
     }
 
     public static function getModelLabel(): string
