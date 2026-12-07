@@ -20,7 +20,12 @@ class OrderStatsCalculator
      */
     public function calculateStats(Builder $baseQuery, Builder $baseTrendQuery): array
     {
-        // Clone to avoid mutating the shared page table query builder
+        // Clone to avoid mutating the shared page table query builder.
+        // Aggregate functions (COUNT/SUM/AVG) without GROUP BY always
+        // return exactly one row, even when zero rows match the WHERE
+        // clause (COUNT becomes 0, SUM/AVG become null) -- so first()
+        // can never actually return null here.
+        /** @var object{total_orders: int|string, open_orders: int|string|null, avg_price: float|string|null} $stats */
         $stats = $baseQuery->clone()->selectRaw(implode(', ', [
             'COUNT(*) as total_orders',
             'SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as open_orders',

@@ -100,9 +100,13 @@ class ProductResource extends Resource implements HasShieldPermissions
     {
         /** @var Product $record */
 
-        return [
-            'Category' => $record->category->name,
-        ];
+        // category_id is nullable (database/migrations/2024_11_10_000403
+        // _create_products_table.php), so $record->category can be null
+        // for a real product -- omit the detail line instead of accessing
+        // ->name on null.
+        return array_filter([
+            'Category' => $record->category?->name,
+        ]);
     }
 
     /** @return Builder<Product> */

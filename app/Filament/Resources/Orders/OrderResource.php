@@ -138,9 +138,13 @@ class OrderResource extends Resource implements HasShieldPermissions
     {
         /** @var Order $record */
 
-        return [
-            'Customer' => $record->customer->name,
-        ];
+        // customer_id is nullable (database/migrations/2024_11_10_071032
+        // _create_orders_table.php), so $record->customer can be null for
+        // a real order -- omit the detail line instead of accessing ->name
+        // on null.
+        return array_filter([
+            'Customer' => $record->customer?->name,
+        ]);
     }
 
     /** @return Builder<Order> */
