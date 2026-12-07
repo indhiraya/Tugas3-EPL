@@ -1,6 +1,6 @@
-# Reengineering cafe-pos — Tahap 1 & 2-A
+# Reengineering cafe-pos — Tahap 1, 2-A, 2-B
 
-Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap ini (1 dan 2-A) tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`.
+Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B (bagian ini) adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace SAAT ditulis (Tahap 1/2-A, sebelum 2-B) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur terkini ada di bagian C.2-B dan D.3.
 
 ## A. Reverse engineering
 
@@ -60,22 +60,38 @@ erDiagram
   CUSTOMER ||--o{ ORDER : places
 ```
 
-## B. Keputusan target arsitektur (kerangka, diisi per batch pelaksanaan)
+## B. Keputusan target arsitektur
 
-> Bagian ini sengaja kosong pada Tahap 2-A. Diisi saat setiap batch refactoring dieksekusi (Tahap 2-B dst.), dengan format: keputusan, alasan, file terdampak, perubahan perilaku (jika ada).
+> Diputuskan pada Tahap 2-B, dicatat apa adanya (bukan hasil analisis ulang Claude — ini keputusan pengguna). Eksekusi menyusul di batch-batch berikutnya; belum ada satu pun dari (1)-(7) di bawah yang dieksekusi pada Tahap 2-B ini kecuali (v) yang SUDAH selesai (lihat C.2-B).
 
-- (i) Lapisan Action untuk ganti status / tambah pembayaran — _belum diputuskan_.
-- (ii) Service statis → instance/DI — _belum diputuskan_.
-- (iii) Event domain `OrderStatusChanged` + listener non-queue untuk stok — _belum diputuskan_.
-- (iv) Modul pelaporan terpisah (Chart/Stats) — _belum diputuskan_.
-- (v) Pengelompokan `app/Services` per area — _belum diputuskan_.
-- (vi) Constraint unik `order_item(order_id, product_id)` — _belum diputuskan, lihat D.4 untuk data pendukung_.
+1. **Pembayaran**: jalur tulis akan memakai aturan `PaymentSettlementService` (sanitasi referensi + jumlah > 0). **Perubahan perilaku disengaja**: referensi pembayaran akan mulai termasking (lihat `tests/Feature/OrderPaymentsRepeaterPersistenceTest.php` yang memin perilaku SEBELUM perubahan ini — test itu harus diperbarui, bukan dihapus diam-diam, saat keputusan ini dieksekusi). Tanpa UI sisa/kembalian baru. Pembayaran melebihi tagihan tetap diizinkan (perilaku `getChangeAmount()` yang sudah ada dipertahankan).
+2. **`Order::payment()` (hasOne)**: eager-load di `app/Filament/Resources/Orders/Components/OrderTable.php:163` diperbaiki dari `'payment'` ke `'payments'` (menutup eager-load salah target yang dicatat di A.3). Relasi `payment()` itu sendiri dihapus dari `app/Models/Order.php` bila `tests/Feature/MultiPaymentTest.php:181` (`test_backward_compatibility_with_existing_single_payment`) terbukti hanya menguji kompatibilitas mundur, bukan jalur yang masih dibutuhkan.
+3. **`InventoryService::adjustForOrderItemChanges()`**: dipertahankan (tidak dihapus), didokumentasikan sebagai pengaman domain untuk skenario edit-item-saat-stok-terkonsumsi yang saat ini tidak tercapai lewat UI (`OrderItemsRepeater::itemsAreLocked`), bukan kode mati yang dibuang.
+4. **Constraint unik `order_item(order_id, product_id)`**: bersyarat (go/no-go belum final). Hanya dikerjakan setelah ditulis tes yang mencoba membuat dua baris produk sama pada satu pesanan lewat `CreateOrder` (lewat UI, bukan lewat `items()->create()` langsung) untuk memperjelas apakah bentuk repeater benar-benar mencegahnya secara struktural di semua kasus.
+5. **DI (dependency injection)**: `InventoryService`, `OrderCalculationService`, `PaymentSettlementService`, `StatsOverviewCalculator`, `OrderStatsCalculator`, `ChartDataService` akan diubah ke instance/constructor-injection. Tetap static: `NotificationBodyBuilder`, `FilamentConfigurationService`. `DateRangeService` menunggu pemeriksaan pemakaian waktu sekarang (apakah perlu `Carbon::now()`/jam sistem yang perlu di-mock) sebelum diputuskan. Tanpa binding eksplisit di `AppServiceProvider` bila auto-resolution container sudah cukup (kelas tanpa interface, constructor sederhana).
+6. **Perubahan stok**: `OrderObserver` tetap ada (tidak dihapus), tapi memicu event domain `OrderStatusChanged` (order, status lama, status baru) yang ditangani oleh listener. Listener **sinkron** — bukan karena isi `.env` (`QUEUE_CONNECTION`), tapi karena listener tersebut sengaja TIDAK mengimplementasikan `ShouldQueue`.
+7. **Di luar cakupan**: upgrade Filament 5.12 ditunda. `StatsOverviewCalculator.php:60` (`method.notFound` PHPStan) tetap berstatus false positive PHPStan yang sudah diverifikasi (A.3), bukan bug — tidak diperbaiki.
 
-## C. Log langkah (kerangka, diisi per commit)
+## C. Log langkah
 
-> Satu entri per commit, format sama dengan `docs/LOG-REFACTORING.md`: Aktivitas, Smell/Alasan, Teknik, File berubah, Tes, Bukti angka, Catatan perilaku/risiko.
+### C.2-B Batch 2-B: kelompokkan `app/Services` yang datar menjadi 5 area
+
+- Smell: Lazy Class Grouping — 10 kelas di `app/Services` (bukti: D.1, hitungan 10 berkas langsung di folder root sebelum batch ini) tidak punya sub-struktur sama sekali, padahal secara domain jelas terbagi 5 area (Reporting, Orders, Inventory, Payments, Support — lihat tabel verifikasi `docs/REENGINEERING.md` bagian A/D Tahap 2-A). Bukan refactoring logika; murni reorganisasi modul sebagai prasyarat sebelum DI (Tahap 2-B butir B.5).
+- Teknik: Move Class (lewat `git mv`, riwayat berkas terjaga) + ubah deklarasi `namespace`, satu commit per area, urutan Reporting → Orders → Inventory → Payments → Support.
+- File berubah per commit (lihat `git log --stat` untuk rincian lengkap):
+  1. `refactor: pindahkan ChartDataService, DateRangeService, OrderStatsCalculator, StatsOverviewCalculator ke App\Services\Reporting` (12 berkas: 4 kelas dipindah + `OrdersChart.php`, `CustomersChart.php`, `OrderStats.php` (widget), `StatsOverviewWidget.php`, `helpers.php`, 3 import tes).
+  2. `refactor: pindahkan OrderCalculationService dan OrderFormValidator ke App\Services\Orders` (5 berkas: 2 kelas + `OrderObserver.php`, `OrderItemsRepeater.php`, 1 import tes).
+  3. `refactor: pindahkan InventoryService ke App\Services\Inventory` (5 berkas: 1 kelas + `OrderObserver.php`, 3 import tes).
+  4. `refactor: pindahkan PaymentSettlementService ke App\Services\Payments` (5 berkas: 1 kelas + `resources/views/invoice.blade.php` (blok `@php`), 3 import tes; Pint sekaligus merapikan 2 FQCN lepas pra-ada di `MultiPaymentTest.php` yang ikut tersentuh `--dirty`, bukan perubahan logika).
+  5. `refactor: pindahkan FilamentConfigurationService dan NotificationBodyBuilder ke App\Services\Support` (7 berkas: 2 kelas + `AppServiceProvider.php`, 4 Exporter/Importer; tidak ada import tes karena kedua kelas ini tidak punya test unit tersendiri).
+- Tes: 148 lulus (423 assertion) sebelum batch dimulai dan tetap 148 lulus (423 assertion) setelah SETIAP commit (diverifikasi satu per satu, bukan hanya di akhir). Tidak ada tes baru (batch ini murni pemindahan, bukan aktivitas karakterisasi).
+- Bukti angka sebelum → sesudah: `app/Services` root 10 berkas kelas → 0 berkas kelas (seluruhnya di 5 subfolder; diverifikasi `find app/Services -maxdepth 1 -name '*.php'` kosong). PHPStan 25 error → 25 error (tidak berubah, diverifikasi tiap commit). Pencarian namespace lama (`App\\Services\\<Kelas>` tanpa subfolder) di seluruh repo di luar `vendor/`: kosong setelah tiap commit.
+- Operasi tambahan: `composer dump-autoload --no-scripts` dijalankan SEKALI di akhir (setelah commit ke-5) karena `vendor/composer/autoload_classmap.php` (hasil build classmap teroptimasi sebelumnya, bukan berkas yang dikomit — ada di luar `.gitignore` `/vendor`) masih menunjuk ke path lama untuk ke-10 kelas. Diverifikasi sebelum: 10 entri `App\Services\<Kelas>` menunjuk path lama; sesudah: 10 entri menunjuk path baru (`App\Services\<Area>\<Kelas>` → `app/Services/<Area>/<Kelas>.php`), "Generated optimized autoload files containing 10520 classes". Tidak mengubah berkas apa pun di repo (vendor/ tidak dikomit).
+- Catatan perilaku/risiko: tidak ada perubahan perilaku yang disengaja. Satu insiden proses (bukan perilaku kode) terjadi dan diperbaiki dalam batch ini: commit pertama (Reporting) awalnya ter-`git add` dengan pathspec lama yang sudah tidak ada (`app/Services/ChartDataService.php` dkk., sudah pindah lewat `git mv`), membuat seluruh `git add` gagal (`fatal: pathspec ... did not match any files`) tanpa menjalankan sebagian pun — commit pertama sempat hanya berisi rename murni TANPA perubahan namespace/referensi (0 insertions/deletions). Terdeteksi lewat `git show HEAD:<path>` sebelum lanjut ke area berikutnya, diperbaiki dengan `git commit --amend` (commit ini belum pernah di-push, dibuat dalam sesi yang sama) setelah `git add` ulang dengan path yang benar. Area ke-2 sampai ke-5 tidak mengalami masalah ini (path yang di-`git add` hanya yang benar-benar ada).
 
 ## D. Metrik "sebelum reengineering" (hanya angka hasil ukur, Tahap 2-A)
+
+> Angka D.1-D.5 di bawah adalah baseline SEBELUM batch kode produksi apa pun (termasuk sebelum 2-B). Batch 2-B (pemindahan murni, tanpa ubah logika/method) **tidak mengubah** jumlah method static maupun jumlah file per lapisan secara total — hanya lokasi/namespace-nya. D.1.c dan D.3.c di bawah mencatat skrip PERSIS yang dipakai supaya bisa diulang di akhir proyek untuk dibandingkan apple-to-apple.
 
 ### D.1 Jumlah method static (per berkas, `grep -cE "^\s*(public|protected|private)?\s*static function"`)
 
@@ -97,6 +113,20 @@ erDiagram
 **`app/Filament`** (total 169, hanya berkas dengan method static > 0, 21 berkas): tertinggi `ProductForm.php` dan `ProductInfolist.php` (18), `UserResource.php` (17), `OrderResource.php` (15), `CategoryResource.php` (12). Rincian lengkap di riwayat perintah; tidak diulang di sini karena bukan fokus Tahap 2-A.
 
 Koreksi: Tahap 1 tidak menyebutkan total angka ini secara eksplisit tervalidasi; angka 40 (Services) dan 169 (Filament) adalah hasil hitung pertama yang diverifikasi dengan skrip di atas.
+
+#### D.1.c Skrip persis (untuk diulang di akhir proyek)
+
+```bash
+# Per berkas:
+for f in app/Services/*.php; do   # setelah 2-B: for f in $(find app/Services -name '*.php');
+  n=$(grep -cE "^\s*(public|protected|private)?\s*static function" "$f")
+  echo "$n  $f"
+done
+
+# Total:
+grep -rE "^\s*(public|protected|private)?\s*static function" app/Services/*.php | wc -l   # setelah 2-B: $(find app/Services -name '*.php')
+find app/Filament -name "*.php" -exec grep -E "^\s*(public|protected|private)?\s*static function" {} \; | wc -l
+```
 
 ### D.2 Jumlah tes
 
@@ -124,6 +154,46 @@ Koreksi: Tahap 1 tidak menyebutkan total angka ini secara eksplisit tervalidasi;
 | Http | 2 |
 | Providers (root) | 1 |
 | **Total `app/`** | **85** |
+
+#### D.3.c Skrip persis (untuk diulang di akhir proyek)
+
+```bash
+find app/Services -name '*.php' | wc -l
+find app/Models -name '*.php' | wc -l
+find app/Policies -name '*.php' | wc -l
+find app/Enums -name '*.php' | wc -l
+find app/DTOs -name '*.php' | wc -l
+find app/Observers -name '*.php' | wc -l
+find app/Casts -name '*.php' | wc -l
+find app/Helpers -name '*.php' | wc -l
+find app/Filament/Resources -name '*.php' | wc -l
+find app/Filament/Widgets -name '*.php' | wc -l
+find app/Filament/Pages -name '*.php' | wc -l
+find app/Filament/Clusters -name '*.php' | wc -l
+find app/Filament/Imports app/Filament/Exports -name '*.php' | wc -l
+find app/Providers/Filament -name '*.php' | wc -l
+find app/Livewire -name '*.php' | wc -l
+find app/Http -name '*.php' | wc -l
+find app/Providers -maxdepth 1 -name '*.php' | wc -l
+find app -name '*.php' | wc -l   # total, harus sama dengan jumlah semua baris di atas
+```
+
+Catatan setelah 2-B: baris pertama (`app/Services`) kini menghitung rekursif ke 5 subfolder (`find` tanpa `-maxdepth 1` sudah otomatis rekursif) — jumlahnya tetap 10, hanya lokasinya berpindah (lihat D.3.d).
+
+#### D.3.d Struktur `app/Services` setelah batch 2-B (untuk referensi, bukan baseline "sebelum")
+
+```
+app/Services/Inventory/InventoryService.php
+app/Services/Orders/OrderCalculationService.php
+app/Services/Orders/OrderFormValidator.php
+app/Services/Payments/PaymentSettlementService.php
+app/Services/Reporting/ChartDataService.php
+app/Services/Reporting/DateRangeService.php
+app/Services/Reporting/OrderStatsCalculator.php
+app/Services/Reporting/StatsOverviewCalculator.php
+app/Services/Support/FilamentConfigurationService.php
+app/Services/Support/NotificationBodyBuilder.php
+```
 
 ### D.4 Duplikat data `order_item` (SELECT read-only, `php artisan tinker`)
 
