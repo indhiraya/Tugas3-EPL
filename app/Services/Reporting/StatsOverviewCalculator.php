@@ -18,15 +18,15 @@ class StatsOverviewCalculator
      *
      * @return array{current: mixed, diff: int|float, trend: array<string,string>}
      */
-    public static function calculateTrendComparison(string $table, ?string $column, DateRange $range): array
+    public function calculateTrendComparison(string $table, ?string $column, DateRange $range): array
     {
         $previousRange = $range->previous();
 
-        $current = self::getValueForPeriod($table, $column, $range);
-        $previous = self::getValueForPeriod($table, $column, $previousRange);
+        $current = $this->getValueForPeriod($table, $column, $range);
+        $previous = $this->getValueForPeriod($table, $column, $previousRange);
 
         $diff = $current - $previous;
-        $trend = self::calculateTrend($diff);
+        $trend = $this->calculateTrend($diff);
 
         return compact('current', 'diff', 'trend');
     }
@@ -34,9 +34,9 @@ class StatsOverviewCalculator
     /**
      * Get the sum or count for a table within a single period
      */
-    protected static function getValueForPeriod(string $table, ?string $column, DateRange $period): mixed
+    protected function getValueForPeriod(string $table, ?string $column, DateRange $period): mixed
     {
-        $query = self::buildPeriodQuery($table, $period);
+        $query = $this->buildPeriodQuery($table, $period);
 
         return $column !== null ? $query->sum($column) : (int) $query->count();
     }
@@ -46,7 +46,7 @@ class StatsOverviewCalculator
      *
      * @return Builder<Order> | Builder<Customer>
      */
-    protected static function buildPeriodQuery(string $table, DateRange $period): Builder
+    protected function buildPeriodQuery(string $table, DateRange $period): Builder
     {
         // SQL: SELECT ... FROM orders WHERE created_at BETWEEN :start AND :end AND status != 'cancelled'
         // SQL: SELECT ... FROM customers WHERE created_at BETWEEN :start AND :end
@@ -66,18 +66,18 @@ class StatsOverviewCalculator
     /**
      * @return array<string, string>
      */
-    protected static function calculateTrend(int | float $diff): array
+    protected function calculateTrend(int | float $diff): array
     {
         $isPositive = $diff >= 0;
         $direction = $isPositive ? 'increase' : 'decrease';
 
-        return self::getTrendConfig($isPositive, $direction);
+        return $this->getTrendConfig($isPositive, $direction);
     }
 
     /**
      * @return array<string, string>
      */
-    protected static function getTrendConfig(bool $isPositive, string $direction): array
+    protected function getTrendConfig(bool $isPositive, string $direction): array
     {
         return [
             'direction' => __('widgets/stats-overview.trend.' . $direction),

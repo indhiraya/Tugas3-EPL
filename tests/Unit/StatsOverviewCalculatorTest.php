@@ -44,7 +44,7 @@ class StatsOverviewCalculatorTest extends TestCase
         $this->orderWithTotal('cancelled', 999999, $day);
         $this->orderWithTotal('new', 5000, $day->copy()->subDay());
 
-        $result = StatsOverviewCalculator::calculateTrendComparison('orders', null, $range);
+        $result = app(StatsOverviewCalculator::class)->calculateTrendComparison('orders', null, $range);
 
         $this->assertSame(2, $result['current']);
     }
@@ -59,7 +59,7 @@ class StatsOverviewCalculatorTest extends TestCase
         $softDeleted->delete();
         $this->orderWithTotal('cancelled', 999999, $day);
 
-        $result = StatsOverviewCalculator::calculateTrendComparison('orders', 'total_price', $range);
+        $result = app(StatsOverviewCalculator::class)->calculateTrendComparison('orders', 'total_price', $range);
 
         $this->assertSame(3000000.0, (float) $result['current']);
     }
@@ -74,7 +74,7 @@ class StatsOverviewCalculatorTest extends TestCase
         $softDeleted->delete();
         Customer::factory()->create(['created_at' => $day->copy()->subDay()]);
 
-        $result = StatsOverviewCalculator::calculateTrendComparison('customers', null, $range);
+        $result = app(StatsOverviewCalculator::class)->calculateTrendComparison('customers', null, $range);
 
         $this->assertSame(1, $result['current']);
     }
@@ -86,7 +86,7 @@ class StatsOverviewCalculatorTest extends TestCase
 
         $this->orderWithTotal('cancelled', 10000, $day);
 
-        $result = StatsOverviewCalculator::calculateTrendComparison('unknown', null, $range);
+        $result = app(StatsOverviewCalculator::class)->calculateTrendComparison('unknown', null, $range);
 
         $this->assertSame(1, $result['current']);
     }
@@ -103,7 +103,7 @@ class StatsOverviewCalculatorTest extends TestCase
         // ini di-pin sebagaimana adanya, lihat docs/LOG-REFACTORING.md.
         $this->orderWithTotal('new', 10000, $day->copy()->subDays(2));
 
-        $result = StatsOverviewCalculator::calculateTrendComparison('orders', null, $range);
+        $result = app(StatsOverviewCalculator::class)->calculateTrendComparison('orders', null, $range);
 
         $this->assertSame(2, $result['current']);
         $this->assertSame(1, $result['diff']);
@@ -121,7 +121,7 @@ class StatsOverviewCalculatorTest extends TestCase
         $this->orderWithTotal('new', 10000, $day->copy()->subDays(2));
         $this->orderWithTotal('new', 10000, $day->copy()->subDays(2));
 
-        $result = StatsOverviewCalculator::calculateTrendComparison('orders', null, $range);
+        $result = app(StatsOverviewCalculator::class)->calculateTrendComparison('orders', null, $range);
 
         $this->assertSame(1, $result['current']);
         $this->assertSame(-1, $result['diff']);

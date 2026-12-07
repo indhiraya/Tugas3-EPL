@@ -77,7 +77,7 @@ class StatsOverviewWidget extends BaseWidget
      */
     private function calculateMetrics(string $table, ?string $column, DateRange $range): array
     {
-        return StatsOverviewCalculator::calculateTrendComparison($table, $column, $range);
+        return app(StatsOverviewCalculator::class)->calculateTrendComparison($table, $column, $range);
     }
 
     private function formatNumber(int $number): string
