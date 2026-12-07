@@ -2,11 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Enums\OrderStatus;
 use App\Filament\Resources\Orders\Pages\CreateOrder;
 use App\Models\Category;
 use App\Models\Customer;
-use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -16,17 +14,13 @@ use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /**
- * Karakterisasi (bukan perbaikan) celah overselling lewat dua baris repeater
- * produk sama. Stok produk 10; dua baris untuk PRODUK YANG SAMA, qty 6 dan
- * 6 -- masing-masing <= 10 (lolos per baris), tapi jumlahnya 12 > 10.
- *
- * Hasil yang teramati (dipin apa adanya): form TIDAK menolak (tersimpan 2
- * baris order_item qty 6+6), dan saat status dipindah ke Processing,
- * stok_quantity produk menjadi NEGATIF (10 -> -2) -- overselling nyata
- * terjadi. TIDAK diperbaiki di sini; lihat docs/REENGINEERING.md untuk
- * analisis app/Services/Orders/OrderFormValidator.php:80-91
- * (hasSufficientStock membandingkan tiap baris terhadap stok yang SAMA,
- * tidak menjumlahkan qty per product_id dulu).
+ * SEJAK batch 2-G, OrderFormValidator::hasSufficientStock() menjumlahkan
+ * qty per product_id SEBELUM membandingkan ke stok (lihat
+ * app/Services/Orders/OrderFormValidator.php), menutup celah overselling
+ * yang sebelumnya dipin oleh tes ini (batch 2-F, commit 4bbf4a8): stok 10,
+ * dua baris produk sama qty 6+6 (masing-masing <= 10, tapi total 12 > 10)
+ * KINI DITOLAK validasi form, bukan tersimpan dengan stok yang berakhir
+ * negatif. Tes ini diubah DENGAN SENGAJA untuk mencerminkan perilaku baru.
  */
 class OrderItemsDuplicateProductOversellingTest extends TestCase
 {
@@ -49,7 +43,7 @@ class OrderItemsDuplicateProductOversellingTest extends TestCase
         $this->actingAs($user);
     }
 
-    public function test_two_repeater_rows_for_the_same_product_oversell_stock_when_each_row_is_individually_within_limit(): void
+    public function test_two_repeater_rows_for_the_same_product_exceeding_stock_in_total_are_rejected(): void
     {
         $category = Category::factory()->create(['is_visible' => true]);
         $product = Product::factory()->create([
@@ -85,21 +79,9 @@ class OrderItemsDuplicateProductOversellingTest extends TestCase
 
         $page->set('data.items', $items);
 
-        $page->call('create')->assertHasNoFormErrors();
+        $page->call('create')->assertHasFormErrors(['items']);
 
-        $order = Order::query()->where('notes', 'overselling-characterization')->firstOrFail();
-
-        $rows = $order->items()->where('product_id', $product->id)->get();
-        $this->assertCount(2, $rows);
-        $this->assertSame(12, (int) $rows->sum('qty'));
-
-        // Stok belum tersentuh pada status New.
+        $this->assertDatabaseMissing('orders', ['notes' => 'overselling-characterization']);
         $this->assertSame(10, $product->fresh()->stock_quantity);
-
-        $order->status = OrderStatus::Processing;
-        $order->save();
-
-        // Overselling: stok menjadi negatif (10 - 12 = -2).
-        $this->assertSame(-2, $product->fresh()->stock_quantity);
     }
 }

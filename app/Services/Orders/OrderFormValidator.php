@@ -79,15 +79,32 @@ class OrderFormValidator
      */
     protected function hasSufficientStock(Collection $items, Collection $stockLevels): bool
     {
-        foreach ($items as $item) {
-            $stock = $stockLevels->get($item['product_id']);
+        $totalQtyByProduct = $this->sumQuantityByProduct($items);
 
-            if ($stock !== null && $stock < (int) $item['qty']) {
+        foreach ($totalQtyByProduct as $productId => $totalQty) {
+            $stock = $stockLevels->get($productId);
+
+            if ($stock !== null && $stock < $totalQty) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * Sum requested quantities per product_id, so that multiple rows for
+     * the same product (e.g. duplicate repeater rows) are checked against
+     * stock in aggregate rather than independently.
+     *
+     * @param  Collection<int|string, array<string, mixed>>  $items
+     * @return Collection<int, int>
+     */
+    protected function sumQuantityByProduct(Collection $items): Collection
+    {
+        return $items
+            ->groupBy('product_id')
+            ->map(fn (Collection $group): int => (int) $group->sum(fn (array $item): int => (int) $item['qty']));
     }
 
     /**

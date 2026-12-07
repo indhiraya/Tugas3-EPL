@@ -139,4 +139,50 @@ class OrderFormValidatorTest extends TestCase
 
         $this->assertSame(0, $queryCount);
     }
+
+    /**
+     * Agregasi per produk (menutup celah overselling dari batch 2-F,
+     * lihat tests/Feature/OrderItemsDuplicateProductOversellingTest.php):
+     * dua baris produk sama yang jumlah totalnya melebihi stok ditolak,
+     * meski masing-masing baris sendiri <= stok.
+     */
+    public function test_validates_inventory_availability_fails_when_duplicate_product_rows_exceed_stock_in_total(): void
+    {
+        $product = Product::factory()->create(['stock_quantity' => 10]);
+
+        $items = [
+            ['product_id' => $product->id, 'qty' => 6],
+            ['product_id' => $product->id, 'qty' => 6],
+        ];
+
+        $this->assertFalse(app(OrderFormValidator::class)->validateInventoryAvailability($items));
+    }
+
+    public function test_validates_inventory_availability_passes_when_duplicate_product_rows_total_exactly_matches_stock(): void
+    {
+        $product = Product::factory()->create(['stock_quantity' => 10]);
+
+        $items = [
+            ['product_id' => $product->id, 'qty' => 6],
+            ['product_id' => $product->id, 'qty' => 4],
+        ];
+
+        $this->assertTrue(app(OrderFormValidator::class)->validateInventoryAvailability($items));
+    }
+
+    public function test_validates_inventory_availability_aggregates_each_product_independently(): void
+    {
+        $sufficientProduct = Product::factory()->create(['stock_quantity' => 10]);
+        $insufficientProduct = Product::factory()->create(['stock_quantity' => 5]);
+
+        $items = [
+            ['product_id' => $sufficientProduct->id, 'qty' => 6],
+            ['product_id' => $sufficientProduct->id, 'qty' => 4], // total 10, pas dengan stok
+            ['product_id' => $insufficientProduct->id, 'qty' => 6], // tunggal, melebihi stok 5
+        ];
+
+        // Produk kedua yang gagal tidak boleh "tertutupi" atau terpengaruh
+        // oleh agregasi produk pertama yang justru pas/lolos.
+        $this->assertFalse(app(OrderFormValidator::class)->validateInventoryAvailability($items));
+    }
 }
