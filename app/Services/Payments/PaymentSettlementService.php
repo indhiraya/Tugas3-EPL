@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Payments;
 
 use App\DTOs\PaymentData;
 use App\Enums\PaymentStatus;

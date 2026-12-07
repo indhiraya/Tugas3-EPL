@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\DTOs\PaymentData;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Services\PaymentSettlementService;
+use App\Services\Payments\PaymentSettlementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class MultiPaymentTest extends TestCase
@@ -128,7 +130,7 @@ class MultiPaymentTest extends TestCase
         // AC-005: Validation prevents negative amounts and rejects unknown methods
         $order = $this->createOrderWithTotalPrice(100.00);
 
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
 
         PaymentSettlementService::addPayment($order, new PaymentData(
             method: PaymentMethod::Cash,
@@ -191,7 +193,7 @@ class MultiPaymentTest extends TestCase
     public function test_invoice_template_renders_with_multiple_payments(): void
     {
         $order = $this->createOrderWithTotalPrice(100.00);
-        $order->customer()->associate(\App\Models\Customer::factory()->create());
+        $order->customer()->associate(Customer::factory()->create());
         $order->save();
 
         Payment::factory()->create([

@@ -164,7 +164,7 @@
                 </tr>
 
                 @php
-                    use App\Services\PaymentSettlementService;
+                    use App\Services\Payments\PaymentSettlementService;
                     $paidAmount = PaymentSettlementService::getPaidAmount($order) / 100; // Convert cents to dollars
                     $changeAmount = PaymentSettlementService::getChangeAmount($order) / 100; // Convert cents to dollars
                 @endphp
