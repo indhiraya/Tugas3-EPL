@@ -1,6 +1,6 @@
-# Reengineering cafe-pos — Tahap 1, 2-A, 2-B
+# Reengineering cafe-pos — Tahap 1, 2-A, 2-B, 2-C
 
-Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B (bagian ini) adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace SAAT ditulis (Tahap 1/2-A, sebelum 2-B) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur terkini ada di bagian C.2-B dan D.3.
+Branch kerja: `reengineering-epl`. Titik awal: commit `17c8a11`. Tahap 1 dan 2-A tidak mengubah `app/`, `database/`, `routes/`, `config/`, `resources/` — hanya menambah `docs/` dan `tests/`. Tahap 2-B adalah batch kode produksi PERTAMA: memindahkan 10 kelas `app/Services` yang sebelumnya datar ke lima area (`Reporting`, `Orders`, `Inventory`, `Payments`, `Support`) — HANYA pemindahan berkas + namespace + referensi, tanpa perubahan logika, nama method, atau static→instance. Tahap 2-C mengubah 6 dari 10 service (lihat C.2-C) dari static menjadi ber-instance (DI) — HANYA hapus `static`, ganti `static::`/`self::` ke `$this->`, dan ubah cara pemanggil me-resolve instance; tidak ada perubahan logika, nama method, visibilitas, parameter, atau nilai kembalian. Referensi class di bagian A dan diagram Mermaid di bawah ini mencerminkan namespace/gaya panggilan SAAT ditulis (Tahap 1/2-A, sebelum 2-B/2-C) dan sengaja tidak ditulis ulang agar tetap jadi rekaman historis yang akurat; struktur dan gaya panggilan terkini ada di bagian C.2-B, C.2-C, dan D.
 
 ## A. Reverse engineering
 
@@ -89,6 +89,30 @@ erDiagram
 - Operasi tambahan: `composer dump-autoload --no-scripts` dijalankan SEKALI di akhir (setelah commit ke-5) karena `vendor/composer/autoload_classmap.php` (hasil build classmap teroptimasi sebelumnya, bukan berkas yang dikomit — ada di luar `.gitignore` `/vendor`) masih menunjuk ke path lama untuk ke-10 kelas. Diverifikasi sebelum: 10 entri `App\Services\<Kelas>` menunjuk path lama; sesudah: 10 entri menunjuk path baru (`App\Services\<Area>\<Kelas>` → `app/Services/<Area>/<Kelas>.php`), "Generated optimized autoload files containing 10520 classes". Tidak mengubah berkas apa pun di repo (vendor/ tidak dikomit).
 - Catatan perilaku/risiko: tidak ada perubahan perilaku yang disengaja. Satu insiden proses (bukan perilaku kode) terjadi dan diperbaiki dalam batch ini: commit pertama (Reporting) awalnya ter-`git add` dengan pathspec lama yang sudah tidak ada (`app/Services/ChartDataService.php` dkk., sudah pindah lewat `git mv`), membuat seluruh `git add` gagal (`fatal: pathspec ... did not match any files`) tanpa menjalankan sebagian pun — commit pertama sempat hanya berisi rename murni TANPA perubahan namespace/referensi (0 insertions/deletions). Terdeteksi lewat `git show HEAD:<path>` sebelum lanjut ke area berikutnya, diperbaiki dengan `git commit --amend` (commit ini belum pernah di-push, dibuat dalam sesi yang sama) setelah `git add` ulang dengan path yang benar. Area ke-2 sampai ke-5 tidak mengalami masalah ini (path yang di-`git add` hanya yang benar-benar ada).
 
+### C.2-C Batch 2-C: ubah 6 service dari static menjadi ber-DI
+
+- Smell: Utility/God Static Class — 6 dari 10 service di `app/Services` (setelah 2-B) adalah kelas murni static (bukti: D.1, 40 method static total sebelum batch ini), tidak bisa di-mock lewat container, memaksa seluruh pemanggil (Observer, widget, tes) terikat erat ke implementasi konkret. Bukan perubahan logika; murni mekanisme pemanggilan (static→instance), sesuai keputusan B.5.
+- Teknik: Remove Static Modifier — hapus `static` dari deklarasi method, ganti `static::`/`self::` ke `$this->` untuk pemanggilan sesama method dalam kelas yang sama. Urutan: InventoryService → OrderCalculationService → StatsOverviewCalculator → OrderStatsCalculator → ChartDataService → DateRangeService (commit ke-6, lihat temuan di bawah).
+- Temuan `DateRangeService` (diperiksa sebelum memutuskan, sesuai instruksi): `getCarbonInstancesFromDateString()` memakai `now()` 3 kali (baris 19, 22, 24 — mem-parsing tanggal "sekarang" saat `$dateString` null atau gagal di-parse). **Hasil: YA memakai waktu sekarang** → dikonversi sebagai commit ke-6 dengan alasan itu.
+- Aturan pemanggil yang diterapkan konsisten di seluruh 6 service:
+  - `OrderObserver` (model observer): constructor injection (`InventoryService`, `OrderCalculationService`) — container me-resolve `OrderObserver` ulang (tanpa cache) setiap event Eloquent terpicu lewat `Illuminate\Events\Dispatcher::createClassCallable()` → `$this->container->make($class)`, jadi constructor injection tetap berfungsi normal meski Observer bukan singleton.
+  - Widget Filament/Livewire (`StatsOverviewWidget`, `OrderStats`, `OrdersChart`, `CustomersChart`): `app(Kelas::class)->method(...)` di dalam method, TIDAK disimpan sebagai properti kelas (properti public Livewire ikut diserialisasi). Untuk `ChartDataService` yang dipanggil 2x dalam satu method (`getOrdersChartData()` lalu `buildChartResponse()`), instance disimpan ke **variabel lokal** di awal method (bukan properti), bukan dua pemanggilan `app()` terpisah — ini gaya yang sama persis dipakai di keempat widget (resolve sekali per invokasi method, bukan per panggilan method service).
+  - `app/Helpers/helpers.php` (fungsi global, bukan kelas/Observer/widget) untuk `DateRangeService`: `app(Kelas::class)->method(...)` di dalam masing-masing fungsi, pola yang sama dengan widget.
+  - Tes (seluruhnya `extends Tests\TestCase`, memboot aplikasi): `Kelas::method()` → `app(Kelas::class)->method()`. Tidak ada tes unit murni (tanpa boot Laravel) di antara pemanggil 6 kelas ini, sehingga pola `new Kelas()` tidak dipakai di batch ini.
+  - Tanpa binding eksplisit di `AppServiceProvider` untuk keenamnya — auto-resolution container cukup (tidak ada interface, constructor sederhana atau tanpa constructor sama sekali untuk 5 dari 6; `OrderObserver` sendiri juga auto-resolved tanpa binding).
+- File berubah per commit (lihat `git log --stat` untuk rincian lengkap):
+  1. `refactor: ubah InventoryService menjadi service ber-DI` (5 berkas: kelas + `OrderObserver.php` (constructor injection pertama) + 3 berkas tes).
+  2. `refactor: ubah OrderCalculationService menjadi service ber-DI` (2 berkas: kelas + `OrderObserver.php` (constructor injection kedua ditambahkan)).
+  3. `refactor: ubah StatsOverviewCalculator menjadi service ber-DI` (3 berkas: kelas + `StatsOverviewWidget.php` + `StatsOverviewCalculatorTest.php`).
+  4. `refactor: ubah OrderStatsCalculator menjadi service ber-DI` (3 berkas: kelas + `OrderStats.php` + `OrderStatsCalculatorTest.php`).
+  5. `refactor: ubah ChartDataService menjadi service ber-DI` (4 berkas: kelas + `OrdersChart.php` + `CustomersChart.php` + `ChartDataServiceTest.php`).
+  6. `refactor: ubah DateRangeService menjadi service ber-DI` (2 berkas: kelas + `helpers.php`; tidak ada tes yang memanggil kelas ini secara langsung).
+  7. `test: buktikan OrderObserver menerima InventoryService dari container` (1 berkas baru: `tests/Feature/OrderObserverDependencyInjectionTest.php`).
+- Tes: 148 lulus (423 assertion) sebelum batch dimulai, tetap 148 lulus setelah commit 1-6, menjadi 149 lulus (424 assertion) setelah commit 7 (1 tes baru). Diverifikasi satu per satu per commit, bukan hanya di akhir.
+- Sanity check (tes baru, commit 7): mengubah `->once()` menjadi `->twice()` pada ekspektasi Mockery membuat tes merah seperti diharapkan (`InvalidCountException: ... should be called exactly 2 times but called 1 times`); dikembalikan sebelum commit.
+- Bukti angka sebelum → sesudah: method static di `app/Services` **40 → 18** (lihat D.1 untuk rincian per berkas; 18 tersisa = `OrderFormValidator` 7 + `PaymentSettlementService` 7 + `FilamentConfigurationService` 1 + `NotificationBodyBuilder` 3 — keempatnya SENGAJA tidak disentuh batch ini sesuai cakupan). PHPStan 25 error → 25 error (tidak berubah, diverifikasi tiap commit). Jumlah berkas `app/` tetap 85 (tidak ada berkas kelas baru/hilang, hanya isi method yang berubah). Pencarian sisa pemanggilan static (`Kelas::method(`) untuk keenam kelas di seluruh repo di luar `vendor/`: kosong setelah tiap commit (hanya tersisa penyebutan di `docs/LOG-REFACTORING.md`, `docs/REENGINEERING.md` bagian A/B yang sengaja tidak ditulis ulang sebagai rekaman historis, dan `.github/copilot/*.md` yang di luar cakupan instruksi).
+- Catatan perilaku/risiko: tidak ada perubahan perilaku yang disengaja. Tidak ada closure `static fn`/`static function` yang memanggil method sesama di keenam kelas ini, sehingga tidak ada kasus yang perlu diubah untuk aturan "closure static tidak boleh `$this`".
+
 ## D. Metrik "sebelum reengineering" (hanya angka hasil ukur, Tahap 2-A)
 
 > Angka D.1-D.5 di bawah adalah baseline SEBELUM batch kode produksi apa pun (termasuk sebelum 2-B). Batch 2-B (pemindahan murni, tanpa ubah logika/method) **tidak mengubah** jumlah method static maupun jumlah file per lapisan secara total — hanya lokasi/namespace-nya. D.1.c dan D.3.c di bawah mencatat skrip PERSIS yang dipakai supaya bisa diulang di akhir proyek untuk dibandingkan apple-to-apple.
@@ -113,6 +137,24 @@ erDiagram
 **`app/Filament`** (total 169, hanya berkas dengan method static > 0, 21 berkas): tertinggi `ProductForm.php` dan `ProductInfolist.php` (18), `UserResource.php` (17), `OrderResource.php` (15), `CategoryResource.php` (12). Rincian lengkap di riwayat perintah; tidak diulang di sini karena bukan fokus Tahap 2-A.
 
 Koreksi: Tahap 1 tidak menyebutkan total angka ini secara eksplisit tervalidasi; angka 40 (Services) dan 169 (Filament) adalah hasil hitung pertama yang diverifikasi dengan skrip di atas.
+
+#### D.1.e `app/Services` SETELAH Tahap 2-C (skrip D.1.c dijalankan ulang persis)
+
+| Berkas | Sebelum 2-C | Sesudah 2-C |
+|---|---|---|
+| `Inventory/InventoryService.php` | 7 | **0** (ber-DI) |
+| `Orders/OrderCalculationService.php` | 2 | **0** (ber-DI) |
+| `Orders/OrderFormValidator.php` | 7 | 7 (di luar cakupan 2-C) |
+| `Payments/PaymentSettlementService.php` | 7 | 7 (di luar cakupan 2-C) |
+| `Reporting/ChartDataService.php` | 4 | **0** (ber-DI) |
+| `Reporting/DateRangeService.php` | 2 | **0** (ber-DI) |
+| `Reporting/OrderStatsCalculator.php` | 2 | **0** (ber-DI) |
+| `Reporting/StatsOverviewCalculator.php` | 5 | **0** (ber-DI) |
+| `Support/FilamentConfigurationService.php` | 1 | 1 (tetap static, keputusan B.5) |
+| `Support/NotificationBodyBuilder.php` | 3 | 3 (tetap static, keputusan B.5) |
+| **Total `app/Services`** | **40** | **18** |
+
+`app/Filament` total method static: tetap **169** (tidak disentuh batch ini — pemanggil widget/resource hanya berubah cara memanggil service, bukan kehilangan/menambah method static miliknya sendiri).
 
 #### D.1.c Skrip persis (untuk diulang di akhir proyek)
 
@@ -206,6 +248,8 @@ Hasil: **0 baris duplikat** dari total **181 baris** di tabel `order_item` (data
 ### D.5 PHPStan level 8
 
 **25 error** (`vendor/bin/phpstan analyse -c phpstan.neon --no-progress --error-format=json`, exit code 1). Keluaran JSON lengkap disimpan di `%TEMP%\phpstan-sebelum.json` (di luar repo, tidak dikomit). Kategori terbesar: `staticClassAccess.privateMethod` (7, dari `OrderForm.php` dan `PaymentSettlementService.php` — diperbaiki dengan `self::`/`$this->`, **bukan** dengan DI, sesuai koreksi Tahap 2-A butir (b)).
+
+**Setelah Tahap 2-C**: tetap **25 error** (`vendor/bin/phpstan analyse -c phpstan.neon --no-progress`, dijalankan ulang setelah commit terakhir konversi DI). Tidak berkurang karena 7 dari 7 error `staticClassAccess.privateMethod` berasal dari `OrderForm.php` (4, bukan service) dan `PaymentSettlementService.php` (3, service yang SENGAJA tidak disentuh batch ini) — bukan dari salah satu dari 6 service yang dikonversi. Tidak bertambah karena konversi static→instance tidak memperkenalkan tipe baru yang tidak dikenal PHPStan (constructor injection dan `app(Kelas::class)` keduanya type-safe).
 
 ### D.6 Lizard / PhpMetrics / jscpd
 
