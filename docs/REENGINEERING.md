@@ -391,4 +391,20 @@ Hasil: **0 baris duplikat** dari total **181 baris** di tabel `order_item` (data
 
 ### D.6 Lizard / PhpMetrics / jscpd
 
-Belum dijalankan — di luar cakupan Tahap 2-A (hanya `docs/` dan `tests/`). Perintah siap dipakai saat batch kode produksi dimulai: `lizard app -l php`, `phpmetrics --report-html=<dir> app`, `npx jscpd app --reporters console,json --output <dir>` (parameter harus sama dengan baseline lama).
+Belum dijalankan — di luar cakupan Tahap 2-A (hanya `docs/` dan `tests/`). Perintah siap dipakai saat batch kode produksi dimulai: `lizard app -l php`, `phpmetrics --report-html=<dir> app`, `npx jscpd app --reporters console,json --output <dir>` (parameter harus sama dengan baseline lama). Dijalankan oleh pengguna sendiri, bukan asisten.
+
+### D.7 Ringkasan rentang `refactoring-selesai..HEAD` (Tahap 2-F)
+
+- Jumlah commit: `git rev-list --count refactoring-selesai..HEAD` → **32**. Jumlah commit dalam rentang yang pesannya memuat trailer `Co-Authored-By: Claude` (`git log --grep="Co-Authored-By: Claude" --format="%H" refactoring-selesai..HEAD | wc -l`, dibandingkan dengan total `git log --format="%H" refactoring-selesai..HEAD | wc -l`): **32 dari 32** — seluruh commit di rentang ini memuat trailer tersebut.
+- `git diff --shortstat refactoring-selesai..HEAD`: **52 files changed, 1372 insertions(+), 232 deletions(-)**.
+- `git diff --name-status --diff-filter=A refactoring-selesai..HEAD -- app database`: **2 berkas baru** — `app/Events/OrderStatusChanged.php`, `app/Listeners/AdjustStockOnOrderStatusChange.php`. Tidak ada berkas baru di `database/` pada rentang ini (tidak ada migrasi yang dibuat/dijalankan).
+- Jumlah kelas per area `app/Services` (`find app/Services/<Area> -name '*.php' | wc -l`, total 10, cocok dengan D.3):
+
+  | Area | Jumlah kelas |
+  |---|---|
+  | Orders | 2 (`OrderCalculationService`, `OrderFormValidator`) |
+  | Inventory | 1 (`InventoryService`) |
+  | Payments | 1 (`PaymentSettlementService`) |
+  | Reporting | 4 (`ChartDataService`, `DateRangeService`, `OrderStatsCalculator`, `StatsOverviewCalculator`) |
+  | Support | 2 (`FilamentConfigurationService`, `NotificationBodyBuilder`) |
+  | **Total** | **10** |
