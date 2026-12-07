@@ -119,3 +119,11 @@ komponen Blade baru yang dibuat.
 **Catatan:** verifikasi tampilan toggle secara visual di browser
 (posisi, kontras, perilaku klik) dilakukan secara manual oleh mahasiswa,
 bukan oleh Claude Code.
+
+**Dibatalkan sebagian pada Batch 2-H (`6ad3154`):** toggle tambahan di
+topbar (hook `PanelsRenderHook::USER_MENU_BEFORE` di atas) dihapus atas
+keputusan pemilik tugas — cukup satu theme switcher, yaitu toggle bawaan
+Filament di menu profil (tidak disentuh, tetap seperti semula).
+`AdminPanelThemeSwitcherTest` diubah mengikuti keputusan ini (kini
+menegaskan `fi-theme-switcher"` muncul tepat 1 kali, bukan 2). Lihat
+`docs/REENGINEERING.md` bagian E.1 untuk rincian.
